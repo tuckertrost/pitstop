@@ -1,0 +1,126 @@
+"""Loads and checks `vehicles.yaml`, the hand-written list of supported vehicles.
+
+Each entry says how every data source spells the vehicle (NHTSA, vPIC and fueleconomy.gov
+often disagree), gives a sample VIN to check that mapping, and describes the owner's manual.
+Problems in the file are reported with the entry and field, so they're easy to fix.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+VEHICLE_ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+class VehicleConfigError(ValueError):
+    """vehicles.yaml is missing something or has a wrong value."""
+
+
+@dataclass(frozen=True)
+class SourceNames:
+    """How each data source spells this vehicle."""
+
+    nhtsa_make: str
+    nhtsa_model: str
+    vpic_make: str
+    vpic_model: str
+    epa_make: str
+    epa_models: tuple[str, ...]  # fueleconomy.gov splits one model by drive or body
+
+
+@dataclass(frozen=True)
+class VehicleConfig:
+    """One supported vehicle, as written in vehicles.yaml."""
+
+    vehicle_id: str
+    year: int
+    make: str
+    model: str
+    sample_vin: str
+    source_names: SourceNames
+    manual: Mapping[str, Any]  # left loose until the M2 loaders define it
+
+
+def load_vehicles(path: Path) -> list[VehicleConfig]:
+    """Read vehicles.yaml and return its vehicles, in file order."""
+    try:
+        data = yaml.safe_load(path.read_text())
+    except yaml.YAMLError as exc:
+        raise VehicleConfigError(f"{path} is not valid YAML: {exc}") from exc
+    if not isinstance(data, list) or not data:
+        raise VehicleConfigError(f"{path} must be a non-empty list of vehicles")
+
+    vehicles = [_parse_vehicle(entry, index) for index, entry in enumerate(data, start=1)]
+
+    seen: set[str] = set()
+    for vehicle in vehicles:
+        if vehicle.vehicle_id in seen:
+            raise VehicleConfigError(f"vehicle_id {vehicle.vehicle_id!r} appears more than once")
+        seen.add(vehicle.vehicle_id)
+    return vehicles
+
+
+def _parse_vehicle(entry: object, index: int) -> VehicleConfig:
+    where = f"vehicles.yaml entry {index}"
+    entry = _mapping(entry, where)
+    if isinstance(entry.get("vehicle_id"), str):
+        where = f"{where} ({entry['vehicle_id']})"
+
+    vehicle_id = _text(entry, "vehicle_id", where)
+    year = entry.get("year")
+    if not isinstance(year, int) or isinstance(year, bool) or not 1980 <= year <= 2100:
+        raise VehicleConfigError(f"{where}: 'year' must be a year such as 2022")
+    if not VEHICLE_ID_PATTERN.match(vehicle_id) or not vehicle_id.startswith(f"{year}-"):
+        raise VehicleConfigError(
+            f"{where}: 'vehicle_id' must look like '{year}-make-model' (lowercase, dashes)"
+        )
+
+    names = _mapping(entry.get("source_names"), f"{where}: 'source_names'")
+    nhtsa = _mapping(names.get("nhtsa"), f"{where}: 'source_names.nhtsa'")
+    vpic = _mapping(names.get("vpic"), f"{where}: 'source_names.vpic'")
+    epa = _mapping(names.get("epa"), f"{where}: 'source_names.epa'")
+    epa_models = epa.get("models")
+    if (
+        not isinstance(epa_models, list)
+        or not epa_models
+        or not all(isinstance(m, str) and m.strip() for m in epa_models)
+    ):
+        raise VehicleConfigError(
+            f"{where}: 'source_names.epa.models' must be a non-empty list of names"
+        )
+
+    return VehicleConfig(
+        vehicle_id=vehicle_id,
+        year=year,
+        make=_text(entry, "make", where),
+        model=_text(entry, "model", where),
+        sample_vin=_text(entry, "sample_vin", where),
+        source_names=SourceNames(
+            nhtsa_make=_text(nhtsa, "make", f"{where}: 'source_names.nhtsa'"),
+            nhtsa_model=_text(nhtsa, "model", f"{where}: 'source_names.nhtsa'"),
+            vpic_make=_text(vpic, "make", f"{where}: 'source_names.vpic'"),
+            vpic_model=_text(vpic, "model", f"{where}: 'source_names.vpic'"),
+            epa_make=_text(epa, "make", f"{where}: 'source_names.epa'"),
+            epa_models=tuple(epa_models),
+        ),
+        manual=_mapping(entry.get("manual"), f"{where}: 'manual'"),
+    )
+
+
+def _mapping(value: object, where: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise VehicleConfigError(f"{where} must be a mapping of fields (key: value)")
+    return value
+
+
+def _text(entry: Mapping[str, Any], key: str, where: str) -> str:
+    value = entry.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise VehicleConfigError(f"{where}: missing or empty '{key}'")
+    return value

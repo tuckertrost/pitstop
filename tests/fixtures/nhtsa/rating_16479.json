@@ -1,0 +1,38 @@
+{
+ "Count": 1,
+ "Message": "Results returned successfully",
+ "Results": [
+  {
+   "OverallRating": "5",
+   "OverallFrontCrashRating": "5",
+   "FrontCrashDriversideRating": "5",
+   "FrontCrashPassengersideRating": "4",
+   "FrontCrashPicture": "https://static.nhtsa.gov/crashTest/images/2022/v10768P083.jpg",
+   "OverallSideCrashRating": "5",
+   "SideCrashDriversideRating": "5",
+   "SideCrashPassengersideRating": "5",
+   "SideCrashPicture": "https://static.nhtsa.gov/crashTest/images/2022/v10767P105.jpg",
+   "combinedSideBarrierAndPoleRating-Front": "5",
+   "combinedSideBarrierAndPoleRating-Rear": "5",
+   "sideBarrierRating-Overall": "5",
+   "RolloverRating": "4",
+   "RolloverRating2": "Not Rated",
+   "RolloverPossibility": 0.164,
+   "RolloverPossibility2": 0.0,
+   "dynamicTipResult": "No Tip",
+   "SidePoleCrashRating": "5",
+   "SidePolePicture": "https://static.nhtsa.gov/crashTest/images/2022/v10773P072.jpg",
+   "NHTSAElectronicStabilityControl": "Standard",
+   "NHTSAForwardCollisionWarning": "Standard",
+   "NHTSALaneDepartureWarning": "Standard",
+   "ComplaintsCount": 278,
+   "RecallsCount": 3,
+   "InvestigationCount": 2,
+   "ModelYear": 2022,
+   "Make": "HONDA",
+   "Model": "CR-V",
+   "VehicleDescription": "2022 Honda CR-V SUV FWD",
+   "VehicleId": 16479
+  }
+ ]
+}

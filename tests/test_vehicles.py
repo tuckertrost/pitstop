@@ -1,0 +1,87 @@
+from pathlib import Path
+from textwrap import dedent
+
+import pytest
+
+from pitstop.vehicles import VehicleConfigError, load_vehicles
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+VALID = """
+- vehicle_id: 2022-honda-cr-v
+  year: 2022
+  make: Honda
+  model: CR-V
+  sample_vin: 5J6RW2H8*NA
+  source_names:
+    nhtsa: {make: HONDA, model: CR-V}
+    vpic: {make: HONDA, model: CR-V}
+    epa: {make: Honda, models: [CR-V AWD, CR-V FWD]}
+  manual:
+    format: pdf_single
+"""
+
+
+def write(tmp_path, text) -> Path:
+    path = tmp_path / "vehicles.yaml"
+    path.write_text(dedent(text))
+    return path
+
+
+def test_valid_file_loads(tmp_path):
+    [crv] = load_vehicles(write(tmp_path, VALID))
+
+    assert crv.vehicle_id == "2022-honda-cr-v"
+    assert crv.year == 2022
+    assert crv.source_names.nhtsa_model == "CR-V"
+    assert crv.source_names.epa_models == ("CR-V AWD", "CR-V FWD")
+    assert crv.manual["format"] == "pdf_single"
+
+
+def test_the_repo_vehicles_file_loads():
+    vehicles = load_vehicles(REPO_ROOT / "vehicles.yaml")
+
+    assert "2022-honda-cr-v" in {v.vehicle_id for v in vehicles}
+
+
+def test_missing_field_names_the_entry_and_field(tmp_path):
+    text = VALID.replace("  sample_vin: 5J6RW2H8*NA\n", "")
+
+    with pytest.raises(VehicleConfigError, match=r"entry 1 \(2022-honda-cr-v\).*'sample_vin'"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_duplicate_vehicle_ids_are_rejected(tmp_path):
+    with pytest.raises(VehicleConfigError, match="more than once"):
+        load_vehicles(write(tmp_path, VALID + VALID))
+
+
+def test_year_must_be_a_number(tmp_path):
+    with pytest.raises(VehicleConfigError, match="'year'"):
+        load_vehicles(write(tmp_path, VALID.replace("year: 2022", "year: twenty-two")))
+
+
+def test_vehicle_id_must_start_with_the_year(tmp_path):
+    text = VALID.replace("vehicle_id: 2022-honda-cr-v", "vehicle_id: 2021-honda-cr-v")
+
+    with pytest.raises(VehicleConfigError, match="'vehicle_id'"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_epa_models_must_be_a_non_empty_list(tmp_path):
+    text = VALID.replace("models: [CR-V AWD, CR-V FWD]", "models: CR-V AWD")
+
+    with pytest.raises(VehicleConfigError, match="epa.models"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_missing_source_is_reported(tmp_path):
+    text = VALID.replace("    vpic: {make: HONDA, model: CR-V}\n", "")
+
+    with pytest.raises(VehicleConfigError, match="source_names.vpic"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_file_must_be_a_list(tmp_path):
+    with pytest.raises(VehicleConfigError, match="non-empty list"):
+        load_vehicles(write(tmp_path, "vehicle_id: 2022-honda-cr-v\n"))

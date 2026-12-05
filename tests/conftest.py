@@ -1,0 +1,83 @@
+"""Shared test helpers, available to every test as pytest fixtures."""
+
+import json
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from pitstop.sources.http import HttpClient
+from pitstop.vehicles import SourceNames
+
+FIXTURES = Path(__file__).parent / "fixtures"
+FAKE_TODAY = date(2026, 12, 5)  # fixed, so tests don't depend on the real date
+
+
+class RoutedApi:
+    """A fake API that answers each URL path with a saved response, and records requests.
+
+    A route's value is the JSON body to return, or a function of the request that returns it
+    (for endpoints whose answer depends on query parameters). Paths it doesn't know get a
+    404, so a test fails loudly if the code calls a wrong URL.
+    """
+
+    def __init__(self, routes: dict[str, Any]) -> None:
+        self.routes = routes
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if request.url.path not in self.routes:
+            return httpx.Response(404, json={"error": f"no fake route for {request.url.path}"})
+        body = self.routes[request.url.path]
+        if callable(body):
+            body = body(request)
+        if isinstance(body, bytes):  # a file download, sent as is
+            return httpx.Response(200, content=body)
+        # json.dumps, not httpx's json=, so None is sent as the text 'null' like real APIs do.
+        return httpx.Response(
+            200, content=json.dumps(body), headers={"Content-Type": "application/json"}
+        )
+
+
+@pytest.fixture
+def load_fixture() -> Callable[[str], Any]:
+    """Load a saved API response, e.g. load_fixture('nhtsa/recalls_crv.json')."""
+
+    def load(name: str) -> Any:
+        return json.loads((FIXTURES / name).read_text())
+
+    return load
+
+
+@pytest.fixture
+def fake_http(tmp_path) -> Callable[[dict[str, Any]], tuple[HttpClient, RoutedApi]]:
+    """Build an HttpClient whose network is a RoutedApi, with no throttling or real waits."""
+
+    def build(routes: dict[str, Any]) -> tuple[HttpClient, RoutedApi]:
+        api = RoutedApi(routes)
+        client = HttpClient(
+            tmp_path / "raw",
+            transport=httpx.MockTransport(api),
+            min_interval=0,
+            sleep=lambda seconds: None,
+            today=lambda: FAKE_TODAY,
+        )
+        return client, api
+
+    return build
+
+
+@pytest.fixture
+def crv_names() -> SourceNames:
+    return SourceNames(
+        nhtsa_make="HONDA",
+        nhtsa_model="CR-V",
+        vpic_make="HONDA",
+        vpic_model="CR-V",
+        epa_make="Honda",
+        epa_models=("CR-V AWD", "CR-V FWD"),
+    )

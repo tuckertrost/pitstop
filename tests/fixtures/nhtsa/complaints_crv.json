@@ -1,0 +1,90 @@
+{
+ "count": 4,
+ "message": "Results returned successfully",
+ "results": [
+  {
+   "odiNumber": 11781674,
+   "manufacturer": "Honda (American Honda Motor Co.)",
+   "crash": false,
+   "fire": false,
+   "numberOfInjuries": 0,
+   "numberOfDeaths": 0,
+   "dateOfIncident": "06/05/2002",
+   "dateComplaintFiled": "12/02/2026",
+   "components": "STEERING",
+   "summary": "I purchased my 2022 Honda CR-V on XXX. It was a Certified Pre-Owned. On XXX, I brought the vehicle to Nucar Honda in [XXX], because the steering wheel was sticking and making the car difficult to steer. Notably, Honda issued a safety recall in XXX (NHTSA Campaign Number 24V-744) for this exact steering issue affecting 2023–2025 CR-V, 2022 Civic, and 2022 HR-V models. Honda covered the cost of repairs to replace the steering rack, but we had to pay a $500 Goodwill Deductible because it was not covered under warranty or was part of the recall issued on October 2024.   INFORMATION REDACTED PURSUANT TO THE FREEDOM OF INFORMATION ACT (FOIA), 5 U.S.C. 552(B)(6)",
+   "products": [
+    {
+     "type": "Vehicle",
+     "productYear": "2022",
+     "productMake": "HONDA",
+     "productModel": "CR-V",
+     "manufacturer": "Honda (American Honda Motor Co.)"
+    }
+   ]
+  },
+  {
+   "odiNumber": 11778920,
+   "manufacturer": "Honda (American Honda Motor Co.)",
+   "crash": false,
+   "fire": false,
+   "numberOfInjuries": 0,
+   "numberOfDeaths": 0,
+   "dateOfIncident": "11/03/2026",
+   "dateComplaintFiled": "11/18/2026",
+   "components": "ELECTRICAL SYSTEM,FORWARD COLLISION AVOIDANCE",
+   "summary": "The body control module suddenly failed in driving assist. And the battery was repeated exhausted overnight many times.",
+   "products": [
+    {
+     "type": "Vehicle",
+     "productYear": "2022",
+     "productMake": "HONDA",
+     "productModel": "CR-V",
+     "manufacturer": "Honda (American Honda Motor Co.)"
+    }
+   ]
+  },
+  {
+   "odiNumber": 11757427,
+   "manufacturer": "Honda (American Honda Motor Co.)",
+   "crash": false,
+   "fire": true,
+   "numberOfInjuries": 0,
+   "numberOfDeaths": 0,
+   "dateOfIncident": "08/07/2026",
+   "dateComplaintFiled": "08/17/2026",
+   "components": "ELECTRICAL SYSTEM,ENGINE,FUEL/PROPULSION SYSTEM",
+   "summary": "I was driving on hwy when I had to do a hard stop because traffic stopped suddenly in front of my vehicle, no physical contact was made to any cars in front or back of me, suddenly dark smoke started coming from under the hood of car, The car started stalling in middle of the hwy I got out safely opened hood and seen engine area was on fire another person in a vehicle pulled over came out with a fire extinguisher and sprayed to put fire out. there were no prior symptoms or warnings prior to this problem occuring.The car was picked up by my insurance company and taken to a Honda dealer and that is where car is located as they are trying to repair fire damages and no one knows why this fire ocurred.",
+   "products": [
+    {
+     "type": "Vehicle",
+     "productYear": "2022",
+     "productMake": "HONDA",
+     "productModel": "CR-V",
+     "manufacturer": "Honda (American Honda Motor Co.)"
+    }
+   ]
+  },
+  {
+   "odiNumber": 11752320,
+   "manufacturer": "Honda (American Honda Motor Co.)",
+   "crash": false,
+   "fire": false,
+   "numberOfInjuries": 0,
+   "numberOfDeaths": 0,
+   "dateOfIncident": "07/21/2026",
+   "dateComplaintFiled": "07/23/2026",
+   "components": "FORWARD COLLISION AVOIDANCE",
+   "summary": "The contact owns a 2022 Honda CR-V. The contact stated that while driving at a very slow speed in heavy traffic, the vehicle suddenly experienced \"Phantom Braking\" causing the vehicle to abruptly stop in the middle of the road, causing a second vehicle to almost crash into the rear end of the vehicle. The cause of the failure was not yet determined. The manufacturer and local dealer were not yet contacted. The failure mileage was 18,540.",
+   "products": [
+    {
+     "type": "Vehicle",
+     "productYear": "2022",
+     "productMake": "HONDA",
+     "productModel": "CR-V",
+     "manufacturer": "Honda (American Honda Motor Co.)"
+    }
+   ]
+  }
+ ]
+}

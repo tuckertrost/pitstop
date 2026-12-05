@@ -1,0 +1,48 @@
+# Trimmed from OBDex P0xxx_enriched.yaml (CC0), plus two broken entries for tests.
+
+- code: P0420
+  category: powertrain
+  title:
+    en: Catalyst System Efficiency Below Threshold Bank 1
+    de: Katalysatorwirkungsgrad unter Schwellenwert Bank 1
+  description:
+    en: The engine module checks whether the catalyst of bank 1 still converts enough.
+    de: Das Motorsteuergerät prüft, ob der Katalysator von Bank 1 noch ausreichend umwandelt.
+  affected_components:
+    - catalytic_converter
+  common_causes:
+    - id: aged
+      likelihood: high
+      label:
+        en: Catalyst aged or poisoned (oil consumption, silicone, coolant)
+        de: Katalysator gealtert oder vergiftet
+    - id: o2_sensor
+      likelihood: medium
+      label:
+        en: Rear oxygen sensor sluggish, dirty or unsuitable
+  symptoms:
+    - en: Check engine light on, otherwise often no change in driving
+      de: Motorkontrollleuchte an
+    - en: Emission test failed (higher HC, CO, NOx)
+  repair:
+    difficulty: medium
+    estimated_cost_eur: [80, 1800]
+  flags:
+    mil: true
+  related_codes: [P0430, P0421]
+  reviewed: '2026-10-11'
+
+- code: p0001
+  category: powertrain
+  title:
+    en: Fuel Volume Regulator A Control Circuit/Open
+
+- code: P04
+  category: powertrain
+  title:
+    en: Not a real code
+
+- code: P0300
+  category: powertrain
+  title:
+    de: Nur Deutsch
