@@ -1,0 +1,243 @@
+from datetime import date
+
+import httpx
+import pytest
+
+from pitstop.sources.http import CachedResponse, FetchError, HttpClient, cache_key
+
+RECALLS_URL = "https://api.nhtsa.gov/recalls/recallsByVehicle"
+CRV = {"make": "honda", "model": "cr-v", "modelYear": "2022"}
+
+
+class FakeTime:
+    """A clock that only moves when the code under test sleeps, and records every sleep."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+class FakeApi:
+    """An httpx transport that replays a list of responses and records each request."""
+
+    def __init__(self, *responses: httpx.Response | Exception) -> None:
+        self.responses = list(responses)
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        item = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def make_client(tmp_path, api, fake_time=None, today=date(2026, 12, 5), **kwargs) -> HttpClient:
+    fake_time = fake_time or FakeTime()
+    return HttpClient(
+        tmp_path / "raw",
+        transport=httpx.MockTransport(api),
+        sleep=fake_time.sleep,
+        clock=fake_time.clock,
+        today=lambda: today,
+        **kwargs,
+    )
+
+
+def ok(body=None) -> httpx.Response:
+    return httpx.Response(200, json=body if body is not None else {"Count": 0, "results": []})
+
+
+# --- caching ---------------------------------------------------------------
+
+
+def test_second_call_reads_the_cache(tmp_path):
+    api = FakeApi(ok({"Count": 3}))
+    client = make_client(tmp_path, api)
+
+    first = client.get_json("nhtsa", RECALLS_URL, CRV)
+    second = client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert len(api.requests) == 1
+    assert first.body == second.body == {"Count": 3}
+    assert first.retrieved_on == date(2026, 12, 5)
+    assert len(list((tmp_path / "raw" / "nhtsa").glob("*.json"))) == 1
+
+
+def test_cache_keeps_the_original_retrieval_date(tmp_path):
+    make_client(tmp_path, FakeApi(ok()), today=date(2026, 12, 1)).get_json(
+        "nhtsa", RECALLS_URL, CRV
+    )
+
+    later = make_client(tmp_path, FakeApi(ok()), today=date(2026, 12, 5))
+    cached = later.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert cached.retrieved_on == date(2026, 12, 1)
+
+
+def test_refresh_downloads_again(tmp_path):
+    api = FakeApi(ok({"Count": 3}), ok({"Count": 4}))
+    client = make_client(tmp_path, api)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+    refreshed = client.get_json("nhtsa", RECALLS_URL, CRV, refresh=True)
+
+    assert len(api.requests) == 2
+    assert refreshed.body == {"Count": 4}
+
+
+def test_different_params_are_cached_separately(tmp_path):
+    api = FakeApi(ok())
+    client = make_client(tmp_path, api)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+    client.get_json("nhtsa", RECALLS_URL, {**CRV, "modelYear": "2021"})
+
+    assert len(api.requests) == 2
+
+
+def test_cache_key_is_readable_and_ignores_param_order():
+    key = cache_key(RECALLS_URL, CRV)
+    same = cache_key(RECALLS_URL, dict(reversed(list(CRV.items()))))
+
+    assert key == same
+    assert key.startswith("recallsByVehicle-make-honda-model-cr-v-modelYear-2022-")
+
+
+def test_response_that_is_not_json_raises(tmp_path):
+    api = FakeApi(httpx.Response(200, text="<html>maintenance</html>"))
+    client = make_client(tmp_path, api)
+
+    with pytest.raises(FetchError, match="did not return JSON"):
+        client.get_json("nhtsa", RECALLS_URL, CRV)
+
+
+# --- retries ---------------------------------------------------------------
+
+
+def test_server_error_is_retried_then_succeeds(tmp_path):
+    fake_time = FakeTime()
+    api = FakeApi(httpx.Response(503), ok({"Count": 3}))
+    client = make_client(tmp_path, api, fake_time)
+
+    result = client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert isinstance(result, CachedResponse)
+    assert result.body == {"Count": 3}
+    assert len(api.requests) == 2
+    assert fake_time.sleeps == [1.0]
+
+
+def test_backoff_doubles_each_retry(tmp_path):
+    fake_time = FakeTime()
+    api = FakeApi(httpx.Response(500), httpx.Response(502), httpx.Response(504), ok())
+    client = make_client(tmp_path, api, fake_time)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert fake_time.sleeps == [1.0, 2.0, 4.0]
+
+
+def test_gives_up_after_max_retries(tmp_path):
+    api = FakeApi(httpx.Response(503))
+    client = make_client(tmp_path, api, max_retries=3)
+
+    with pytest.raises(FetchError, match="failed after 4 attempts: HTTP 503"):
+        client.get_json("nhtsa", RECALLS_URL, CRV)
+    assert len(api.requests) == 4
+    assert not (tmp_path / "raw" / "nhtsa").exists()
+
+
+def test_not_found_is_not_retried(tmp_path):
+    api = FakeApi(httpx.Response(404))
+    client = make_client(tmp_path, api)
+
+    with pytest.raises(FetchError, match="HTTP 404"):
+        client.get_json("nhtsa", RECALLS_URL, CRV)
+    assert len(api.requests) == 1
+
+
+def test_retry_after_header_sets_the_wait(tmp_path):
+    fake_time = FakeTime()
+    api = FakeApi(httpx.Response(429, headers={"Retry-After": "7"}), ok())
+    client = make_client(tmp_path, api, fake_time)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert fake_time.sleeps == [7.0]
+
+
+def test_timeout_is_retried(tmp_path):
+    fake_time = FakeTime()
+    api = FakeApi(httpx.ConnectTimeout("timed out"), ok({"Count": 3}))
+    client = make_client(tmp_path, api, fake_time)
+
+    result = client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert result.body == {"Count": 3}
+    assert fake_time.sleeps == [1.0]
+
+
+# --- throttling ------------------------------------------------------------
+
+
+def test_requests_to_the_same_host_are_spaced_out(tmp_path):
+    fake_time = FakeTime()
+    client = make_client(tmp_path, FakeApi(ok()), fake_time, min_interval=0.5)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+    client.get_json("nhtsa", "https://api.nhtsa.gov/complaints/complaintsByVehicle", CRV)
+
+    assert fake_time.sleeps == [0.5]
+
+
+def test_requests_to_different_hosts_do_not_wait(tmp_path):
+    fake_time = FakeTime()
+    client = make_client(tmp_path, FakeApi(ok()), fake_time, min_interval=0.5)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+    client.get_json("epa", "https://www.fueleconomy.gov/ws/rest/vehicle/menu/model", {})
+
+    assert fake_time.sleeps == []
+
+
+def test_cache_hits_do_not_wait(tmp_path):
+    fake_time = FakeTime()
+    client = make_client(tmp_path, FakeApi(ok()), fake_time, min_interval=0.5)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert fake_time.sleeps == []
+
+
+# --- file downloads --------------------------------------------------------
+
+
+def test_download_saves_the_file_and_reuses_it(tmp_path):
+    api = FakeApi(httpx.Response(200, content=b"code: P0420\n"))
+    client = make_client(tmp_path, api)
+    url = "https://example.com/P0xxx.yaml"
+
+    first = client.download("obdex", url, "P0xxx.yaml")
+    second = client.download("obdex", url, "P0xxx.yaml")
+
+    assert first.path.read_bytes() == b"code: P0420\n"
+    assert first.retrieved_on == second.retrieved_on == date(2026, 12, 5)
+    assert second.url == url
+    assert len(api.requests) == 1
+
+
+def test_failed_download_leaves_no_partial_file(tmp_path):
+    client = make_client(tmp_path, FakeApi(httpx.Response(404)))
+
+    with pytest.raises(FetchError):
+        client.download("obdex", "https://example.com/missing.yaml", "missing.yaml")
+    assert list((tmp_path / "raw" / "obdex").iterdir()) == []
