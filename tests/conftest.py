@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from pitstop.sources.http import HttpClient
 from pitstop.vehicles import SourceNames
 
 FIXTURES = Path(__file__).parent / "fixtures"
+FAKE_TODAY = date(2026, 12, 5)  # fixed, so tests don't depend on the real date
 
 
 class RoutedApi:
@@ -62,6 +64,7 @@ def fake_http(tmp_path) -> Callable[[dict[str, Any]], tuple[HttpClient, RoutedAp
             transport=httpx.MockTransport(api),
             min_interval=0,
             sleep=lambda seconds: None,
+            today=lambda: FAKE_TODAY,
         )
         return client, api
 

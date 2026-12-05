@@ -56,7 +56,10 @@ def fetch_vehicle(
 ) -> list[SourceResult]:
     """Fetch every per-vehicle source. A failing source is recorded, not raised."""
     names, year = vehicle.source_names, vehicle.year
-    results = [_check_sample_vin(http, vehicle, refresh)]
+    results = [
+        _attempt("vPIC sample VIN", lambda: _check_sample_vin(http, vehicle, refresh)),
+        _attempt("NHTSA names", lambda: _check_nhtsa_names(http, vehicle, refresh)),
+    ]
 
     fetchers: list[tuple[str, str, Callable[[], Snapshot[Any]]]] = [
         ("recalls", "", lambda: nhtsa.get_recalls(http, names, year, refresh=refresh)),
@@ -150,11 +153,16 @@ def main(
 
 
 def _check_sample_vin(http: HttpClient, vehicle: VehicleConfig, refresh: bool) -> SourceResult:
+    """Confirm the vPIC names: the sample VIN must decode cleanly to this vehicle."""
     source = "vPIC sample VIN"
     try:
         decoded = vpic.decode_vin(http, vehicle.sample_vin, vehicle.year, refresh=refresh)
-    except (FetchError, vpic.InvalidVinError) as exc:
+    except vpic.InvalidVinError as exc:
         return SourceResult(source, error=str(exc))
+    if not decoded.is_clean:
+        return SourceResult(
+            source, error=f"vPIC can't decode {vehicle.sample_vin} cleanly: {decoded.error_text}"
+        )
     found = f"{decoded.year} {decoded.make} {decoded.model}"
     if not decoded.matches(vehicle.source_names, vehicle.year):
         expected = (
@@ -168,14 +176,58 @@ def _check_sample_vin(http: HttpClient, vehicle: VehicleConfig, refresh: bool) -
     return SourceResult(source, detail=f"{vehicle.sample_vin} -> {found}{trim}")
 
 
+def _check_nhtsa_names(http: HttpClient, vehicle: VehicleConfig, refresh: bool) -> SourceResult:
+    """Confirm the NHTSA names: the model must be in NHTSA's model list for the make and year.
+
+    Without this, a misspelled name gives empty recalls, complaints, ratings and TSBs that
+    look like a vehicle with no problems.
+    """
+    source = "NHTSA names"
+    names = vehicle.source_names
+    known = nhtsa.get_model_names(http, names.nhtsa_make, vehicle.year, refresh=refresh)
+    label = f"{vehicle.year} {names.nhtsa_make}"
+    if not known:
+        return SourceResult(
+            source,
+            error=f"NHTSA lists no models for {label}; check source_names.nhtsa.make",
+        )
+    if names.nhtsa_model.casefold() not in {m.casefold() for m in known}:
+        return SourceResult(
+            source,
+            error=(
+                f"NHTSA has no {label} {names.nhtsa_model!r}; check source_names.nhtsa.model "
+                f"(NHTSA knows: {', '.join(known)})"
+            ),
+        )
+    return SourceResult(source, detail=f"{label} {names.nhtsa_model} is in NHTSA's model list")
+
+
 def _run(source: str, unit: str, fetch: Callable[[], Snapshot[Any]]) -> SourceResult:
-    try:
+    def fetch_and_count() -> SourceResult:
         snapshot = fetch()
+        detail = f"{unit} (retrieved {snapshot.retrieved_on.isoformat()})".strip()
+        if len(snapshot) == 0:
+            detail += "  <- none found"
+        return SourceResult(source, count=len(snapshot), detail=detail)
+
+    return _attempt(source, fetch_and_count)
+
+
+def _attempt(source: str, action: Callable[[], SourceResult]) -> SourceResult:
+    """Run one source or check, turning any error into a FAILED result.
+
+    One broken source (a network failure, or a file in an unexpected format) must not stop
+    the others, so every exception is caught here. Unexpected ones are logged with their
+    traceback, since they usually mean a bug or a changed data format.
+    """
+    try:
+        return action()
     except FetchError as exc:
-        logger.debug("fetch failed", exc_info=True)
+        logger.debug("%s failed", source, exc_info=True)
         return SourceResult(source, error=str(exc))
-    detail = f"{unit} (retrieved {snapshot.retrieved_on.isoformat()})".strip()
-    return SourceResult(source, count=len(snapshot), detail=detail)
+    except Exception as exc:
+        logger.error("%s failed unexpectedly", source, exc_info=True)
+        return SourceResult(source, error=f"{type(exc).__name__}: {exc}")
 
 
 def _print_results(out: TextIO, heading: str, results: Sequence[SourceResult]) -> None:

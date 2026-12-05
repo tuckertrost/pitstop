@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from pitstop.sources.http import FetchError
 from pitstop.sources.tsb_files import file_periods, get_tsbs, load_tsbs
 
 
@@ -131,4 +132,60 @@ def test_get_tsbs_downloads_each_period_file(fake_http, crv_names):
     snapshot = get_tsbs(http, crv_names, 2022, today=lambda: date(2026, 12, 5))
 
     assert [t.nhtsa_id for t in snapshot.items] == ["2", "1"]
+    assert len(api.requests) == 2
+
+
+# --- the current period's file ---------------------------------------------
+
+EARLY_2027 = date(2027, 1, 2)
+
+
+def test_falls_back_to_last_years_name_early_in_the_year(fake_http, crv_names, caplog):
+    """On 2 January 2027 NHTSA may still only have 2025-2026, not 2025-2027."""
+    http, api = fake_http(
+        {
+            "/odi/ffdd/tsbs/TSBS_RECEIVED_2020-2024.zip": zip_bytes(tsv_row(nhtsa_id="1")),
+            "/odi/ffdd/tsbs/TSBS_RECEIVED_2025-2026.zip": zip_bytes(tsv_row(nhtsa_id="2")),
+        }
+    )
+
+    snapshot = get_tsbs(http, crv_names, 2022, today=lambda: EARLY_2027)
+
+    assert {t.nhtsa_id for t in snapshot.items} == {"1", "2"}
+    assert [r.url.path.rsplit("/", 1)[-1] for r in api.requests] == [
+        "TSBS_RECEIVED_2020-2024.zip",
+        "TSBS_RECEIVED_2025-2027.zip",
+        "TSBS_RECEIVED_2025-2026.zip",
+    ]
+    assert "using last year's name" in caplog.text
+
+
+def test_missing_current_file_under_both_names_fails(fake_http, crv_names):
+    http, _ = fake_http({"/odi/ffdd/tsbs/TSBS_RECEIVED_2020-2024.zip": zip_bytes(tsv_row())})
+
+    with pytest.raises(FetchError, match="2025-2026"):
+        get_tsbs(http, crv_names, 2022, today=lambda: EARLY_2027)
+
+
+def test_a_period_starting_this_year_may_have_no_file_yet(fake_http, crv_names, caplog):
+    http, _ = fake_http(
+        {"/odi/ffdd/tsbs/TSBS_RECEIVED_2025-2029.zip": zip_bytes(tsv_row(year="2029"))}
+    )
+
+    snapshot = get_tsbs(http, crv_names, 2029, today=lambda: date(2030, 1, 2))
+
+    assert len(snapshot) == 1
+    assert "no TSB file for 2030 yet" in caplog.text
+
+
+def test_an_html_page_instead_of_a_zip_fails_without_falling_back(fake_http, crv_names):
+    http, api = fake_http(
+        {
+            "/odi/ffdd/tsbs/TSBS_RECEIVED_2020-2024.zip": zip_bytes(tsv_row()),
+            "/odi/ffdd/tsbs/TSBS_RECEIVED_2025-2026.zip": b"<html>maintenance</html>",
+        }
+    )
+
+    with pytest.raises(FetchError, match="content check"):
+        get_tsbs(http, crv_names, 2022, today=lambda: date(2026, 12, 5))
     assert len(api.requests) == 2

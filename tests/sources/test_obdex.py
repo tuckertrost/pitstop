@@ -1,11 +1,15 @@
 import logging
 from pathlib import Path
 
+import pytest
+
+from pitstop.sources.http import FetchError
 from pitstop.sources.obdex import (
     FILES,
     OBDEX_COMMIT,
     get_trouble_codes,
     load_trouble_codes,
+    looks_like_yaml_list,
     parse_code,
 )
 
@@ -82,3 +86,23 @@ def test_get_trouble_codes_downloads_every_file_from_the_pinned_commit(fake_http
     assert [c.code for c in snapshot.items] == ["P0001", "P0420"]
     assert len(api.requests) == len(FILES)  # the second call used the downloaded files
     assert len(again) == 2
+
+
+def test_looks_like_yaml_list(tmp_path):
+    good = tmp_path / "good.yaml"
+    good.write_text("# header comment\n\n- code: P0420\n")
+    html = tmp_path / "bad.yaml"
+    html.write_text("<html><body>Rate limited</body></html>\n")
+
+    assert looks_like_yaml_list(good)
+    assert not looks_like_yaml_list(html)
+
+
+def test_html_error_page_is_not_cached_as_codes(fake_http):
+    prefix = f"/foerbsnavi/OBDex/{OBDEX_COMMIT}/data/generic/"
+    routes = {prefix + name: b"[]\n" for name in FILES}
+    routes[prefix + "P0xxx_enriched.yaml"] = b"<html>Too many requests</html>"
+    http, _ = fake_http(routes)
+
+    with pytest.raises(FetchError, match="content check"):
+        get_trouble_codes(http)

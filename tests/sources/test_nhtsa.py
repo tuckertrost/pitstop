@@ -4,6 +4,7 @@ import pytest
 
 from pitstop.sources.nhtsa import (
     get_complaints,
+    get_model_names,
     get_recalls,
     get_safety_ratings,
     parse_complaints,
@@ -37,7 +38,7 @@ def test_get_recalls_queries_by_nhtsa_names(fake_http, load_fixture, crv_names):
     snapshot = get_recalls(http, crv_names, 2022)
 
     assert len(snapshot) == 3
-    assert snapshot.retrieved_on == date.today()
+    assert snapshot.retrieved_on == date(2026, 12, 5)  # the fake client's fixed date
     params = api.requests[0].url.params
     assert (params["make"], params["model"], params["modelYear"]) == ("HONDA", "CR-V", "2022")
 
@@ -149,3 +150,19 @@ def test_model_names_with_spaces_are_escaped_in_the_url(fake_http):
     get_safety_ratings(http, names, 2022)
 
     assert "SILVERADO%201500" in str(api.requests[0].url)
+
+
+# --- model names -----------------------------------------------------------
+
+
+def test_get_model_names_lists_each_model_once(fake_http, load_fixture):
+    http, api = fake_http(
+        {"/products/vehicle/models": load_fixture("nhtsa/models_honda_2022.json")}
+    )
+
+    models = get_model_names(http, "HONDA", 2022)
+
+    assert "CR-V" in models and "CR-V HYBRID" in models
+    assert len(models) == len(set(models))  # NHTSA lists CR-V twice
+    params = api.requests[0].url.params
+    assert (params["make"], params["modelYear"]) == ("HONDA", "2022")

@@ -30,6 +30,7 @@ RECALLS_URL = f"{API}/recalls/recallsByVehicle"
 COMPLAINTS_URL = f"{API}/complaints/complaintsByVehicle"
 RATINGS_LIST_URL = f"{API}/SafetyRatings/modelyear/{{year}}/make/{{make}}/model/{{model}}"
 RATING_URL = f"{API}/SafetyRatings/VehicleId/{{id}}"
+MODELS_URL = f"{API}/products/vehicle/models"
 
 # The two APIs write dates differently (checked 2026-12-05):
 RECALL_DATE_FORMAT = "%d/%m/%Y"  # '27/07/2023' is 27 July 2023
@@ -81,6 +82,19 @@ class SafetyRating:
     rollover: str | None
     rollover_risk: float | None  # chance of rollover in a single-vehicle crash, 0 to 1
     ratings: Mapping[str, Any]  # the full NHTSA record, stored as JSON in the bundle
+
+
+def get_model_names(
+    http: HttpClient, make: str, year: int, *, refresh: bool = False
+) -> tuple[str, ...]:
+    """Every model name NHTSA knows for a make and model year, e.g. ('ACCORD', 'CR-V', ...).
+
+    Used to check the NHTSA spelling in vehicles.yaml before trusting empty results.
+    """
+    params: dict[str, str | int] = {"modelYear": year, "make": make, "issueType": "c"}
+    response = http.get_json(SOURCE, MODELS_URL, params, refresh=refresh)
+    models = {_text(item.get("model")) for item in _results(response.body, "results")}
+    return tuple(sorted(m for m in models if m))
 
 
 def get_recalls(

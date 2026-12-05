@@ -33,6 +33,7 @@ def crv_routes(load_fixture):
     obdex_prefix = f"/foerbsnavi/OBDex/{obdex.OBDEX_COMMIT}/data/generic/"
     routes = {
         "/api/vehicles/DecodeVinValues/5J6RW2H8*NA": load_fixture("vpic/decode_crv_partial.json"),
+        "/products/vehicle/models": load_fixture("nhtsa/models_honda_2022.json"),
         "/recalls/recallsByVehicle": load_fixture("nhtsa/recalls_crv.json"),
         "/complaints/complaintsByVehicle": load_fixture("nhtsa/complaints_crv.json"),
         "/SafetyRatings/modelyear/2022/make/HONDA/model/CR-V": load_fixture(
@@ -78,6 +79,7 @@ def test_fetches_everything_for_the_crv(run, crv_routes, tmp_path):
 
     assert code == 0
     assert "5J6RW2H8*NA -> 2022 HONDA CR-V EX-L" in output
+    assert "2022 HONDA CR-V is in NHTSA's model list" in output
     for line in [
         "recalls                3",
         "complaints             4",
@@ -143,3 +145,69 @@ def test_select_vehicles():
         cli.select_vehicles(vehicles, "2022-honda-cr-v,nope")
     with pytest.raises(KeyError):
         cli.select_vehicles(vehicles, " , ")
+
+
+# --- failures found in review ------------------------------------------------
+
+
+def test_an_unexpected_error_in_one_source_does_not_stop_the_rest(run, crv_routes, load_fixture):
+    broken = load_fixture("nhtsa/rating_16485.json")
+    del broken["Results"][0]["VehicleId"]  # a changed API format: KeyError, not FetchError
+    crv_routes["/SafetyRatings/VehicleId/16485"] = broken
+
+    code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
+
+    assert code == 1
+    assert "safety ratings         FAILED  KeyError: 'VehicleId'" in output
+    assert "TSBs                   2" in output
+    assert "OBDex trouble codes    2" in output
+
+
+def test_an_html_page_instead_of_a_tsb_zip_fails_only_that_source(run, crv_routes, tmp_path):
+    crv_routes["/odi/ffdd/tsbs/TSBS_RECEIVED_2025-2026.zip"] = b"<html>Service unavailable</html>"
+
+    code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
+
+    assert code == 1
+    assert "TSBs                   FAILED" in output and "content check" in output
+    assert "OBDex trouble codes    2" in output
+    assert not (tmp_path / "raw" / "tsb" / "TSBS_RECEIVED_2025-2026.zip").exists()
+
+
+def test_a_misspelled_nhtsa_model_is_caught(run, crv_routes, tmp_path):
+    misspelled = tmp_path / "vehicles.yaml"
+    misspelled.write_text(
+        VEHICLES_FILE.read_text().replace(
+            "nhtsa: {make: HONDA, model: CR-V}", "nhtsa: {make: HONDA, model: CRV}"
+        )
+    )
+
+    # A second --vehicles-file overrides the default one the fixture passes.
+    code, output, _ = run(
+        crv_routes, "--vehicles", "2022-honda-cr-v", "--vehicles-file", str(misspelled)
+    )
+
+    assert code == 1
+    assert "NHTSA has no 2022 HONDA 'CRV'" in output
+    assert "CR-V HYBRID" in output  # lists what NHTSA does know
+
+
+def test_a_vin_vpic_cannot_decode_cleanly_fails(run, crv_routes, load_fixture):
+    typo = load_fixture("vpic/decode_crv_partial.json")
+    typo["Results"][0]["ErrorCode"] = "1"
+    typo["Results"][0]["ErrorText"] = "1 - Check Digit (9th position) does not calculate properly"
+    crv_routes["/api/vehicles/DecodeVinValues/5J6RW2H8*NA"] = typo
+
+    code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
+
+    assert code == 1
+    assert "can't decode 5J6RW2H8*NA cleanly: 1 - Check Digit" in output
+
+
+def test_empty_results_are_flagged(run, crv_routes):
+    crv_routes["/recalls/recallsByVehicle"] = {"Count": 0, "results": []}
+
+    code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
+
+    assert code == 0  # no recalls is possible, so it's flagged, not failed
+    assert "recalls                0       (retrieved 2026-12-05)  <- none found" in output

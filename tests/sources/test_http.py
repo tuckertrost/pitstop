@@ -1,3 +1,5 @@
+import io
+import zipfile
 from datetime import date
 
 import httpx
@@ -241,3 +243,98 @@ def test_failed_download_leaves_no_partial_file(tmp_path):
     with pytest.raises(FetchError):
         client.download("obdex", "https://example.com/missing.yaml", "missing.yaml")
     assert list((tmp_path / "raw" / "obdex").iterdir()) == []
+
+
+def test_retry_after_is_capped_at_a_minute(tmp_path):
+    fake_time = FakeTime()
+    api = FakeApi(httpx.Response(429, headers={"Retry-After": "3600"}), ok())
+    client = make_client(tmp_path, api, fake_time)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert fake_time.sleeps == [60.0]
+
+
+def test_retry_after_as_a_date_falls_back_to_backoff(tmp_path):
+    fake_time = FakeTime()
+    api = FakeApi(
+        httpx.Response(503, headers={"Retry-After": "Sat, 05 Dec 2026 12:00:00 GMT"}), ok()
+    )
+    client = make_client(tmp_path, api, fake_time)
+
+    client.get_json("nhtsa", RECALLS_URL, CRV)
+
+    assert fake_time.sleeps == [1.0]
+
+
+def test_fetch_error_carries_the_http_status(tmp_path):
+    client = make_client(tmp_path, FakeApi(httpx.Response(404)))
+
+    with pytest.raises(FetchError) as error:
+        client.get_json("nhtsa", RECALLS_URL, CRV)
+    assert error.value.status_code == 404
+
+
+def test_download_cut_off_midway_is_retried_from_scratch(tmp_path):
+    def dropped_connection():
+        yield b"half of the fi"
+        raise httpx.ReadError("connection reset")
+
+    fake_time = FakeTime()
+    api = FakeApi(
+        httpx.Response(200, content=dropped_connection()),
+        httpx.Response(200, content=b"the whole file"),
+    )
+    client = make_client(tmp_path, api, fake_time)
+
+    result = client.download("tsb", "https://example.com/f.zip", "f.zip")
+
+    assert result.path.read_bytes() == b"the whole file"
+    assert fake_time.sleeps == [1.0]
+    assert sorted(p.name for p in result.path.parent.iterdir()) == ["f.zip", "f.zip.meta.json"]
+
+
+def test_failed_refresh_keeps_the_previous_download(tmp_path):
+    url = "https://example.com/f.zip"
+    make_client(
+        tmp_path, FakeApi(httpx.Response(200, content=b"old")), today=date(2026, 12, 1)
+    ).download("tsb", url, "f.zip")
+    failing = make_client(tmp_path, FakeApi(httpx.Response(503)))
+
+    with pytest.raises(FetchError):
+        failing.download("tsb", url, "f.zip", refresh=True)
+
+    kept = make_client(tmp_path, FakeApi(httpx.Response(500))).download("tsb", url, "f.zip")
+    assert kept.path.read_bytes() == b"old"
+    assert kept.retrieved_on == date(2026, 12, 1)
+
+
+def zip_content() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("data.txt", "rows")
+    return buffer.getvalue()
+
+
+def test_download_that_fails_its_content_check_is_not_cached(tmp_path):
+    error_page = httpx.Response(200, content=b"<html>Service unavailable</html>")
+    client = make_client(tmp_path, FakeApi(error_page))
+
+    with pytest.raises(FetchError, match="content check"):
+        client.download("tsb", "https://example.com/f.zip", "f.zip", looks_valid=zipfile.is_zipfile)
+    assert list((tmp_path / "raw" / "tsb").iterdir()) == []
+
+
+def test_bad_file_already_in_the_cache_is_downloaded_again(tmp_path):
+    url = "https://example.com/f.zip"
+    # Cached before content checks existed: an HTML page saved as a zip.
+    make_client(tmp_path, FakeApi(httpx.Response(200, content=b"<html>oops</html>"))).download(
+        "tsb", url, "f.zip"
+    )
+    api = FakeApi(httpx.Response(200, content=zip_content()))
+    client = make_client(tmp_path, api)
+
+    result = client.download("tsb", url, "f.zip", looks_valid=zipfile.is_zipfile)
+
+    assert zipfile.is_zipfile(result.path)
+    assert len(api.requests) == 1

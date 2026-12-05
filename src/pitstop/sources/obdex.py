@@ -75,10 +75,24 @@ def download_trouble_codes(http: HttpClient, *, refresh: bool = False) -> list[C
             SOURCE,
             RAW_URL.format(commit=OBDEX_COMMIT, name=name),
             f"{OBDEX_COMMIT[:8]}-{name}",
+            looks_valid=looks_like_yaml_list,
             refresh=refresh,
         )
         for name in FILES
     ]
+
+
+def looks_like_yaml_list(path: Path) -> bool:
+    """Quick check that a file is a YAML list (an OBDex file), not, say, an HTML error page.
+
+    Reads only up to the first line that isn't blank or a comment.
+    """
+    with path.open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            text = line.strip()
+            if text and not text.startswith("#"):
+                return text.startswith(("-", "["))
+    return True  # an empty file is an empty list
 
 
 def load_trouble_codes(paths: Iterable[Path]) -> tuple[TroubleCode, ...]:

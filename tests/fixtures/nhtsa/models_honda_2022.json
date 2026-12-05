@@ -1,0 +1,51 @@
+{
+ "count": 9,
+ "message": "Results returned successfully",
+ "results": [
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "ACCORD"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "CIVIC HATCHBACK"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "ACCORD HYBRID"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "CIVIC SEDAN SI"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "CIVIC"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "CR-V"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "CR-V HYBRID"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "CR-V"
+  },
+  {
+   "modelYear": "2022",
+   "make": "HONDA",
+   "model": "ADV150"
+  }
+ ]
+}

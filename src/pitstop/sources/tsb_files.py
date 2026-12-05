@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from pitstop.sources.http import HttpClient
+from pitstop.sources.http import CachedFile, FetchError, HttpClient
 from pitstop.sources.nhtsa import split_components
 from pitstop.sources.snapshot import Snapshot
 from pitstop.vehicles import SourceNames
@@ -78,17 +78,46 @@ def get_tsbs(
     refresh: bool = False,
 ) -> Snapshot[TsbSummary]:
     """Download (or reuse) the bulk files for this model year and return its bulletins."""
-    files = [
-        http.download(
-            SOURCE,
-            FILE_URL.format(start=start, end=end),
-            FILE_NAME.format(start=start, end=end),
-            refresh=refresh,
-        )
-        for start, end in file_periods(year, today())
-    ]
+    periods = file_periods(year, today())
+    files = [_download(http, start, end, refresh) for start, end in periods[:-1]]
+    latest = _download_latest(http, *periods[-1], refresh=refresh)
+    if latest is not None:
+        files.append(latest)
     tsbs = load_tsbs((f.path for f in files), names, year)
-    return Snapshot(min(f.retrieved_on for f in files), tsbs)
+    return Snapshot(min((f.retrieved_on for f in files), default=today()), tsbs)
+
+
+def _download(http: HttpClient, start: int, end: int, refresh: bool) -> CachedFile:
+    return http.download(
+        SOURCE,
+        FILE_URL.format(start=start, end=end),
+        FILE_NAME.format(start=start, end=end),
+        looks_valid=zipfile.is_zipfile,
+        refresh=refresh,
+    )
+
+
+def _download_latest(http: HttpClient, start: int, end: int, *, refresh: bool) -> CachedFile | None:
+    """The current period's file, whose name ends in this year.
+
+    Early in a year NHTSA may not have renamed it yet (2025-2026 to 2025-2027), so on a 404
+    fall back to last year's name. If the period only starts this year, there may be no file
+    yet at all; then there are no bulletins to add and None is returned.
+    """
+    try:
+        return _download(http, start, end, refresh)
+    except FetchError as exc:
+        if exc.status_code != 404:
+            raise
+    if end - 1 < start:
+        logger.warning("no TSB file for %s yet (%s-%s); skipping it", start, start, end)
+        return None
+    logger.warning(
+        "TSB file %s not found; using last year's name %s instead",
+        FILE_NAME.format(start=start, end=end),
+        FILE_NAME.format(start=start, end=end - 1),
+    )
+    return _download(http, start, end - 1, refresh)
 
 
 def load_tsbs(paths: Iterable[Path], names: SourceNames, year: int) -> tuple[TsbSummary, ...]:

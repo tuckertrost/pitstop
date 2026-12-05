@@ -101,3 +101,32 @@ def test_normalize_vin_uppercases_and_strips():
 )
 def test_describe_engine(fields, expected):
     assert describe_engine(fields) == expected
+
+
+def test_short_vin_without_a_star_is_rejected():
+    """A 16-character VIN is a typo (one character dropped), not a partial VIN."""
+    with pytest.raises(InvalidVinError):
+        normalize_vin("5J6RW2H8XNA12345")
+
+
+@pytest.mark.parametrize("vin", ["5J6RW2H8*NA", "5J6RW2H8*NA*****", "1HGBH41JXMN109186"])
+def test_full_and_partial_vins_are_accepted(vin):
+    assert normalize_vin(vin) == vin
+
+
+@pytest.mark.parametrize(
+    ("codes", "clean"),
+    [
+        ("0", True),
+        ("6", True),
+        ("0,6", True),
+        ("1", False),
+        ("6,1", False),
+        ("8", False),
+        ("", False),
+    ],
+)
+def test_is_clean_accepts_only_a_clean_or_incomplete_decode(codes, clean):
+    decoded = parse_decoded_vin({"ErrorCode": codes})
+
+    assert decoded.is_clean is clean

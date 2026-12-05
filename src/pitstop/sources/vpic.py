@@ -23,9 +23,14 @@ logger = logging.getLogger(__name__)
 SOURCE = "vpic"
 DECODE_URL = "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/{vin}"
 
-# 17 characters for a full VIN; at least 11 for a partial one (position 10 is the model year).
 # VINs never use I, O or Q. '*' marks an unknown character in a partial VIN.
 VIN_PATTERN = re.compile(r"^[A-HJ-NPR-Z0-9*]{11,17}$")
+FULL_VIN_LENGTH = 17
+MIN_PARTIAL_LENGTH = 11  # a partial VIN must reach position 10, the model year
+
+# vPIC error codes that still mean a usable decode: 0 = clean, 6 = incomplete (partial) VIN.
+# Anything else (1 = check digit wrong, 8 = no detailed data, ...) usually means a typo.
+CLEAN_ERROR_CODES = frozenset({"0", "6"})
 
 ENGINE_LAYOUTS = {"In-Line": "I", "V-Shaped": "V", "Horizontally opposed (boxer)": "H"}
 MISSING_VALUES = {"", "Not Applicable", "null"}
@@ -53,6 +58,11 @@ class DecodedVin:
     error_codes: tuple[str, ...]  # '0' means a clean decode; '6' means an incomplete VIN
     error_text: str | None
 
+    @property
+    def is_clean(self) -> bool:
+        """True if vPIC decoded the VIN without errors (an incomplete partial VIN is fine)."""
+        return bool(self.error_codes) and set(self.error_codes) <= CLEAN_ERROR_CODES
+
     def matches(self, names: SourceNames, year: int) -> bool:
         """True if this VIN decodes to the vehicle with these vPIC names and year."""
         return (
@@ -65,7 +75,9 @@ class DecodedVin:
 def normalize_vin(vin: str) -> str:
     """Uppercase and strip a VIN, and check its form. Raises InvalidVinError."""
     cleaned = vin.strip().upper()
-    if not VIN_PATTERN.match(cleaned):
+    full = len(cleaned) == FULL_VIN_LENGTH
+    partial = "*" in cleaned and len(cleaned) >= MIN_PARTIAL_LENGTH
+    if not VIN_PATTERN.match(cleaned) or not (full or partial):
         raise InvalidVinError(
             f"{vin!r} is not a valid VIN: expected 17 characters (or a partial VIN of at "
             "least 11 with '*' for unknowns), using letters and digits but not I, O or Q."

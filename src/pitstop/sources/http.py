@@ -38,7 +38,14 @@ USER_AGENT = "pitstop/0.1"
 
 
 class FetchError(RuntimeError):
-    """A request failed and will not be retried (or ran out of retries)."""
+    """A request failed and will not be retried (or ran out of retries).
+
+    `status_code` is the HTTP status when the server answered with an error, else None.
+    """
+
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -156,17 +163,29 @@ class HttpClient:
         return cached
 
     def download(
-        self, source: str, url: str, filename: str, *, refresh: bool = False
+        self,
+        source: str,
+        url: str,
+        filename: str,
+        *,
+        looks_valid: Callable[[Path], bool] | None = None,
+        refresh: bool = False,
     ) -> CachedFile:
         """Download a file to `{cache_dir}/{source}/{filename}`, unless it's already there.
 
         Streams to disk, so large bulk files don't have to fit in memory.
+
+        `looks_valid` is a quick check of the file's contents (for example "is it a zip?").
+        Servers sometimes answer 200 OK with an HTML error page; a file that fails the check
+        is never cached, and a cached file that fails it is downloaded again.
         """
         path = self.cache_dir / source / filename
         meta_path = path.with_name(f"{filename}.meta.json")
         if path.exists() and meta_path.exists() and not refresh:
-            meta = json.loads(meta_path.read_text())
-            return CachedFile(path, meta["url"], date.fromisoformat(meta["retrieved_on"]))
+            if looks_valid is None or looks_valid(path):
+                meta = json.loads(meta_path.read_text())
+                return CachedFile(path, meta["url"], date.fromisoformat(meta["retrieved_on"]))
+            logger.warning("cached %s failed its content check; downloading again", path)
 
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(f"{filename}.part")
@@ -183,6 +202,8 @@ class HttpClient:
 
         try:
             self._send(url, attempt)
+            if looks_valid is not None and not looks_valid(tmp):
+                raise FetchError(f"{url} returned a file that failed its content check")
             tmp.replace(path)
         finally:
             tmp.unlink(missing_ok=True)
@@ -245,7 +266,7 @@ def _check_status(response: httpx.Response) -> None:
     if status in RETRY_STATUSES:
         raise _Retryable(f"HTTP {status}", _parse_retry_after(response.headers.get("Retry-After")))
     if status >= 400:
-        raise FetchError(f"{response.url} returned HTTP {status}")
+        raise FetchError(f"{response.url} returned HTTP {status}", status_code=status)
 
 
 def _parse_retry_after(value: str | None) -> float | None:
