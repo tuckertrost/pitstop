@@ -1,0 +1,32 @@
+[project]
+name = "pitstop"
+version = "0.1.0"
+description = "Answers questions about a specific car from its owner's manual and free government data."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.9.26,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: pycodestyle and pyflakes basics, I: import sorting,
+# UP: modern Python syntax, B: common bug patterns.
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Unit tests never touch the network. Run network tests on purpose with: pytest -m integration
+addopts = ["--strict-markers", "-m", "not integration"]
+markers = ["integration: hits a real external API; skipped by default and in CI"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

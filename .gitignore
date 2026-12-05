@@ -1,0 +1,19 @@
+# Python and tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Secrets: copy .env.example to .env and fill it in locally
+.env
+
+# Downloaded data, manuals and built bundles never go in Git
+data/
+dist/
+evals/runs/
+*.pdf
+
+# OS
+.DS_Store
