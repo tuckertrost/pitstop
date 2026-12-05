@@ -33,6 +33,8 @@ class RoutedApi:
         body = self.routes[request.url.path]
         if callable(body):
             body = body(request)
+        if isinstance(body, bytes):  # a file download, sent as is
+            return httpx.Response(200, content=body)
         # json.dumps, not httpx's json=, so None is sent as the text 'null' like real APIs do.
         return httpx.Response(
             200, content=json.dumps(body), headers={"Content-Type": "application/json"}
