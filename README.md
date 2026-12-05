@@ -21,6 +21,19 @@ uv run ruff check              # lint
 uv run ruff format             # format
 ```
 
+## Fetching data
+
+```bash
+uv run pitstop-fetch --vehicles 2022-honda-cr-v   # or: all
+uv run pitstop-fetch --vehicles all --refresh     # download again, ignoring the cache
+```
+
+Fetches recalls, complaints, safety ratings, fuel economy, TSBs and OBD-II trouble codes for
+the vehicles in `vehicles.yaml`, and caches the raw responses under `data/raw/` (not in Git).
+Later runs read the cache.
+
+## Settings
+
 Commands that need settings read them from environment variables. To load `.env`:
 
 ```bash
