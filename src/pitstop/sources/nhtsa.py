@@ -151,13 +151,10 @@ def parse_complaints(body: Any) -> tuple[Complaint, ...]:
         if odi_id is None:
             logger.warning("skipping complaint without an ODI number")
             continue
-        components = _text(item.get("components")) or ""
         complaints.append(
             Complaint(
                 odi_id=odi_id,
-                components=tuple(
-                    part.strip() for part in COMPONENT_SEPARATOR.split(components) if part.strip()
-                ),
+                components=split_components(_text(item.get("components")) or ""),
                 summary=_text(item.get("summary")) or "",
                 crash=bool(item.get("crash")),
                 fire=bool(item.get("fire")),
@@ -182,6 +179,11 @@ def parse_safety_rating(record: Mapping[str, Any]) -> SafetyRating:
         rollover_risk=float(risk) if isinstance(risk, int | float) else None,
         ratings=dict(record),
     )
+
+
+def split_components(text: str) -> tuple[str, ...]:
+    """Split NHTSA's comma-joined component list, keeping names like 'FUEL SYSTEM, GASOLINE'."""
+    return tuple(part.strip() for part in COMPONENT_SEPARATOR.split(text) if part.strip())
 
 
 def _vehicle_params(names: SourceNames, year: int) -> dict[str, str | int]:

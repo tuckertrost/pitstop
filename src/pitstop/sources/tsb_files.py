@@ -1,0 +1,178 @@
+"""NHTSA manufacturer communications (TSBs): summaries from NHTSA's bulk files.
+
+NHTSA publishes every manufacturer communication it receives in zip files, one per 5-year
+period of the date received (TSBS_RECEIVED_2020-2024.zip, ...). The latest file covers the
+current period so far, so its name changes every year (TSBS_RECEIVED_2025-2026.zip in 2026).
+Field layout: https://static.nhtsa.gov/odi/ffdd/tsbs/TSBS.txt
+
+Each zip holds one tab-separated file with 14 fields and no header. A bulletin appears once
+per model year and component it covers, so one bulletin can be many rows; we merge them.
+The 2020-2024 file is 859 MB unzipped, so it's read straight from the zip, line by line.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+import zipfile
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+
+from pitstop.sources.http import HttpClient
+from pitstop.sources.nhtsa import split_components
+from pitstop.sources.snapshot import Snapshot
+from pitstop.vehicles import SourceNames
+
+logger = logging.getLogger(__name__)
+
+SOURCE = "tsb"
+FILE_NAME = "TSBS_RECEIVED_{start}-{end}.zip"
+FILE_URL = "https://static.nhtsa.gov/odi/ffdd/tsbs/" + FILE_NAME
+FIRST_YEAR = 1995  # NHTSA's files start in 1995 and step in 5-year periods
+PERIOD_YEARS = 5
+
+# Field positions in the tab-separated file (TSBS.txt, field numbers minus one).
+NHTSA_ID = 0
+DOCUMENT_ID = 3
+COMMUNICATION_DATE = 4
+COMMUNICATION_TYPE = 6
+MAKE = 7
+MODEL = 8
+MODEL_YEAR = 9
+COMPONENTS = 10
+SUMMARY = 13
+FIELD_COUNT = 14
+
+
+@dataclass(frozen=True)
+class TsbSummary:
+    nhtsa_id: str  # NHTSA's ID, e.g. '10202869'
+    document_id: str | None  # the manufacturer's bulletin number, e.g. 'A21-081'
+    communication_type: str | None  # e.g. 'Service Bulletin/Repair Instructions'
+    communication_date: date | None
+    components: tuple[str, ...]  # NHTSA components, merged across the bulletin's rows
+    summary: str
+
+
+def file_periods(model_year: int, today: date) -> list[tuple[int, int]]:
+    """The (start, end) years of every file that can hold bulletins for this model year.
+
+    Bulletins for a model year can arrive from the year before it, so start there.
+    """
+    first_needed = model_year - 1
+    start = FIRST_YEAR + max(0, (first_needed - FIRST_YEAR) // PERIOD_YEARS) * PERIOD_YEARS
+    return [
+        (year, min(year + PERIOD_YEARS - 1, today.year))
+        for year in range(start, today.year + 1, PERIOD_YEARS)
+    ]
+
+
+def get_tsbs(
+    http: HttpClient,
+    names: SourceNames,
+    year: int,
+    *,
+    today: Callable[[], date] = date.today,
+    refresh: bool = False,
+) -> Snapshot[TsbSummary]:
+    """Download (or reuse) the bulk files for this model year and return its bulletins."""
+    files = [
+        http.download(
+            SOURCE,
+            FILE_URL.format(start=start, end=end),
+            FILE_NAME.format(start=start, end=end),
+            refresh=refresh,
+        )
+        for start, end in file_periods(year, today())
+    ]
+    tsbs = load_tsbs((f.path for f in files), names, year)
+    return Snapshot(min(f.retrieved_on for f in files), tsbs)
+
+
+def load_tsbs(paths: Iterable[Path], names: SourceNames, year: int) -> tuple[TsbSummary, ...]:
+    """Read bulletins for one vehicle from NHTSA's zip files, newest first."""
+    make = names.nhtsa_make.strip().casefold()
+    model = names.nhtsa_model.strip().casefold()
+    model_year = str(year)
+    merged: dict[str, TsbSummary] = {}
+
+    for path in paths:
+        malformed = 0
+        for fields in _rows(path):
+            if len(fields) != FIELD_COUNT:
+                malformed += 1
+                continue
+            if (
+                fields[MAKE].strip().casefold() != make
+                or fields[MODEL].strip().casefold() != model
+                or fields[MODEL_YEAR].strip() != model_year
+            ):
+                continue
+            row = _parse_row(fields)
+            if row is None:
+                continue
+            existing = merged.get(row.nhtsa_id)
+            merged[row.nhtsa_id] = row if existing is None else _merge(existing, row)
+        if malformed:
+            logger.warning(
+                "%s: skipped %d rows without %d fields", path.name, malformed, FIELD_COUNT
+            )
+
+    return tuple(
+        sorted(
+            merged.values(),
+            key=lambda t: (t.communication_date or date.min, t.nhtsa_id),
+            reverse=True,
+        )
+    )
+
+
+def _rows(path: Path) -> Iterable[list[str]]:
+    """Yield the fields of each line of the single file inside an NHTSA zip."""
+    with zipfile.ZipFile(path) as archive:
+        [name] = archive.namelist()
+        with archive.open(name) as raw:
+            text = io.TextIOWrapper(raw, encoding="utf-8", errors="replace", newline="")
+            for line in text:
+                yield line.rstrip("\r\n").split("\t")
+
+
+def _parse_row(fields: list[str]) -> TsbSummary | None:
+    nhtsa_id = fields[NHTSA_ID].strip()
+    if not nhtsa_id:
+        return None
+    return TsbSummary(
+        nhtsa_id=nhtsa_id,
+        document_id=fields[DOCUMENT_ID].strip() or None,
+        communication_type=fields[COMMUNICATION_TYPE].strip() or None,
+        communication_date=_date(fields[COMMUNICATION_DATE]),
+        components=split_components(fields[COMPONENTS]),
+        summary=fields[SUMMARY].strip(),
+    )
+
+
+def _merge(first: TsbSummary, other: TsbSummary) -> TsbSummary:
+    """Combine two rows of the same bulletin: union of components, the longer summary."""
+    components = first.components + tuple(c for c in other.components if c not in first.components)
+    summary = max(first.summary, other.summary, key=len)
+    return TsbSummary(
+        nhtsa_id=first.nhtsa_id,
+        document_id=first.document_id or other.document_id,
+        communication_type=first.communication_type or other.communication_type,
+        communication_date=first.communication_date or other.communication_date,
+        components=components,
+        summary=summary,
+    )
+
+
+def _date(value: str) -> date | None:
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, "%Y%m%d").date()
+    except ValueError:
+        logger.warning("unreadable TSB date %r", text)
+        return None
