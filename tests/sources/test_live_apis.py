@@ -6,7 +6,7 @@ shapes and the presence of data, not exact counts, which change as NHTSA adds re
 
 import pytest
 
-from pitstop.sources import nhtsa, vpic
+from pitstop.sources import fueleconomy, nhtsa, vpic
 from pitstop.sources.http import HttpClient
 
 pytestmark = pytest.mark.integration
@@ -43,3 +43,10 @@ def test_nhtsa_safety_ratings(live_http, crv_names):
 
     assert len(snapshot) >= 1
     assert all(r.overall for r in snapshot.items)
+
+
+def test_fueleconomy_variants(live_http, crv_names):
+    snapshot = fueleconomy.get_variants(live_http, crv_names, 2022)
+
+    assert len(snapshot) >= len(crv_names.epa_models)
+    assert all(v.combined_mpg and v.drive for v in snapshot.items)

@@ -17,7 +17,9 @@ FIXTURES = Path(__file__).parent / "fixtures"
 class RoutedApi:
     """A fake API that answers each URL path with a saved response, and records requests.
 
-    Paths it doesn't know get a 404, so a test fails loudly if the code calls a wrong URL.
+    A route's value is the JSON body to return, or a function of the request that returns it
+    (for endpoints whose answer depends on query parameters). Paths it doesn't know get a
+    404, so a test fails loudly if the code calls a wrong URL.
     """
 
     def __init__(self, routes: dict[str, Any]) -> None:
@@ -28,7 +30,13 @@ class RoutedApi:
         self.requests.append(request)
         if request.url.path not in self.routes:
             return httpx.Response(404, json={"error": f"no fake route for {request.url.path}"})
-        return httpx.Response(200, json=self.routes[request.url.path])
+        body = self.routes[request.url.path]
+        if callable(body):
+            body = body(request)
+        # json.dumps, not httpx's json=, so None is sent as the text 'null' like real APIs do.
+        return httpx.Response(
+            200, content=json.dumps(body), headers={"Content-Type": "application/json"}
+        )
 
 
 @pytest.fixture
