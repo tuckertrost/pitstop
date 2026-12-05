@@ -4,7 +4,10 @@ Other modules call `load_settings()` and read fields from the returned `Settings
 Nothing else in the codebase reads `os.environ` directly.
 
 Settings with a sensible default (paths, model names, the local Ollama URL) always have a
-value. Settings that only some commands need (API keys, model choices) may be `None`;
+value. Relative paths are resolved against the project root (the folder holding
+pyproject.toml), so commands work the same from any folder.
+
+Settings that only some commands need (API keys, model choices) may be `None`;
 call `Settings.require(...)` at the point of use, so a command fails with a clear message
 only when it actually needs the missing value.
 """
@@ -12,11 +15,12 @@ only when it actually needs the missing value.
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 OLLAMA_URL = "http://localhost:11434/v1"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]  # src/pitstop/config.py -> project root
 
 
 class ConfigError(ValueError):
@@ -29,8 +33,9 @@ class Settings:
 
     data_version: str = "0.1.0"
     data_url_template: str | None = None
-    data_dir: Path = Path("data")
-    dist_dir: Path = Path("dist")
+    data_dir: Path = PROJECT_ROOT / "data"
+    dist_dir: Path = PROJECT_ROOT / "dist"
+    vehicles_file: Path = PROJECT_ROOT / "vehicles.yaml"
     embed_model: str = "BAAI/bge-small-en-v1.5"
     llm_base_url: str = OLLAMA_URL
     llm_model: str | None = None
@@ -38,6 +43,12 @@ class Settings:
     vision_base_url: str = OLLAMA_URL
     vision_model: str | None = None
     demo_max_questions: int = 20
+    # How data clients treat the APIs: seconds between requests to one host, retries after a
+    # failure, and seconds to wait for a response. Named FETCH_*, not HTTP_*, because uv reads
+    # HTTP_TIMEOUT for itself.
+    fetch_min_interval: float = 0.5
+    fetch_max_retries: int = 3
+    fetch_timeout: float = 30.0
 
     def require(self, name: str) -> str:
         """Return the setting called `name`, or raise ConfigError if it isn't set.
@@ -75,27 +86,49 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     return Settings(
         data_version=get("DATA_VERSION") or defaults.data_version,
         data_url_template=get("DATA_URL_TEMPLATE"),
-        data_dir=Path(get("DATA_DIR") or defaults.data_dir),
-        dist_dir=Path(get("DIST_DIR") or defaults.dist_dir),
+        data_dir=_path(get("DATA_DIR"), defaults.data_dir),
+        dist_dir=_path(get("DIST_DIR"), defaults.dist_dir),
+        vehicles_file=_path(get("VEHICLES_FILE"), defaults.vehicles_file),
         embed_model=get("EMBED_MODEL") or defaults.embed_model,
         llm_base_url=get("LLM_BASE_URL") or defaults.llm_base_url,
         llm_model=get("LLM_MODEL"),
         llm_api_key=get("LLM_API_KEY"),
         vision_base_url=get("VISION_BASE_URL") or defaults.vision_base_url,
         vision_model=get("VISION_MODEL"),
-        demo_max_questions=_parse_positive_int(
-            "DEMO_MAX_QUESTIONS", get("DEMO_MAX_QUESTIONS"), defaults.demo_max_questions
+        demo_max_questions=_number(
+            "DEMO_MAX_QUESTIONS", get("DEMO_MAX_QUESTIONS"), defaults.demo_max_questions, int, 1
+        ),
+        fetch_min_interval=_number(
+            "FETCH_MIN_INTERVAL", get("FETCH_MIN_INTERVAL"), defaults.fetch_min_interval, float, 0
+        ),
+        fetch_max_retries=_number(
+            "FETCH_MAX_RETRIES", get("FETCH_MAX_RETRIES"), defaults.fetch_max_retries, int, 0
+        ),
+        fetch_timeout=_number(
+            "FETCH_TIMEOUT", get("FETCH_TIMEOUT"), defaults.fetch_timeout, float, 1
         ),
     )
 
 
-def _parse_positive_int(name: str, raw: str | None, default: int) -> int:
+def _path(raw: str | None, default: Path) -> Path:
+    """A path setting; a relative value is taken as relative to the project root."""
+    if raw is None:
+        return default
+    path = Path(raw).expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
+
+def _number[N: (int, float)](
+    name: str, raw: str | None, default: N, kind: Callable[[str], N], minimum: N
+) -> N:
+    """Parse a numeric setting, or raise ConfigError naming the variable."""
     if raw is None:
         return default
     try:
-        value = int(raw)
+        value = kind(raw)
     except ValueError:
-        raise ConfigError(f"{name} must be a whole number, got {raw!r}.") from None
-    if value <= 0:
-        raise ConfigError(f"{name} must be greater than 0, got {value}.")
+        what = "a whole number" if kind is int else "a number"
+        raise ConfigError(f"{name} must be {what}, got {raw!r}.") from None
+    if value < minimum:
+        raise ConfigError(f"{name} must be at least {minimum}, got {value}.")
     return value

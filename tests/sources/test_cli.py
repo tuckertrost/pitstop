@@ -211,3 +211,65 @@ def test_empty_results_are_flagged(run, crv_routes):
 
     assert code == 0  # no recalls is possible, so it's flagged, not failed
     assert "recalls                0       (retrieved 2026-12-05)  <- none found" in output
+
+
+# --- paths and settings -------------------------------------------------------
+
+
+def test_runs_from_another_folder_using_the_projects_vehicles_file(
+    fake_http, crv_routes, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)  # not the repo root
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("VEHICLES_FILE", raising=False)
+    http, _ = fake_http(crv_routes)
+    out = io.StringIO()
+
+    code = cli.main(
+        ["--vehicles", "2022-honda-cr-v"],
+        make_http=lambda settings: http,
+        today=lambda: TODAY,
+        out=out,
+    )
+
+    assert code == 0
+    assert "2022-honda-cr-v" in out.getvalue()
+
+
+def test_missing_vehicles_file_is_a_usage_error(run, crv_routes, tmp_path, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        run(crv_routes, "--vehicles-file", str(tmp_path / "nope.yaml"))
+
+    assert exit_info.value.code == 2
+    assert "can't read vehicles file" in capsys.readouterr().err
+
+
+def test_broken_vehicles_file_is_a_usage_error(run, crv_routes, tmp_path, capsys):
+    broken = tmp_path / "vehicles.yaml"
+    broken.write_text("- vehicle_id: [unclosed\n")
+
+    with pytest.raises(SystemExit) as exit_info:
+        run(crv_routes, "--vehicles-file", str(broken))
+
+    assert exit_info.value.code == 2
+    assert "not valid YAML" in capsys.readouterr().err
+
+
+def test_bad_setting_is_a_usage_error(run, crv_routes, monkeypatch, capsys):
+    monkeypatch.setenv("FETCH_TIMEOUT", "soon")
+
+    with pytest.raises(SystemExit) as exit_info:
+        run(crv_routes)
+
+    assert exit_info.value.code == 2
+    assert "FETCH_TIMEOUT" in capsys.readouterr().err
+
+
+def test_build_http_uses_the_settings(tmp_path):
+    from pitstop.config import Settings
+
+    settings = Settings(data_dir=tmp_path, fetch_min_interval=0.1, fetch_max_retries=7)
+
+    with cli.build_http(settings) as http:
+        assert http.cache_dir == tmp_path / "raw"
+        assert (http.min_interval, http.max_retries) == (0.1, 7)

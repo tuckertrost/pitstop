@@ -49,7 +49,10 @@ class VehicleConfig:
 
 def load_vehicles(path: Path) -> list[VehicleConfig]:
     """Read vehicles.yaml and return its vehicles, in file order."""
-    data = yaml.safe_load(path.read_text())
+    try:
+        data = yaml.safe_load(path.read_text())
+    except yaml.YAMLError as exc:
+        raise VehicleConfigError(f"{path} is not valid YAML: {exc}") from exc
     if not isinstance(data, list) or not data:
         raise VehicleConfigError(f"{path} must be a non-empty list of vehicles")
 

@@ -2,15 +2,21 @@ from pathlib import Path
 
 import pytest
 
-from pitstop.config import OLLAMA_URL, ConfigError, Settings, load_settings
+from pitstop.config import OLLAMA_URL, PROJECT_ROOT, ConfigError, Settings, load_settings
 
 
 def test_defaults_when_environment_is_empty():
     settings = load_settings({})
 
     assert settings.data_version == "0.1.0"
-    assert settings.data_dir == Path("data")
-    assert settings.dist_dir == Path("dist")
+    assert settings.data_dir == PROJECT_ROOT / "data"
+    assert settings.dist_dir == PROJECT_ROOT / "dist"
+    assert settings.vehicles_file == PROJECT_ROOT / "vehicles.yaml"
+    assert (settings.fetch_min_interval, settings.fetch_max_retries, settings.fetch_timeout) == (
+        0.5,
+        3,
+        30.0,
+    )
     assert settings.embed_model == "BAAI/bge-small-en-v1.5"
     assert settings.llm_base_url == OLLAMA_URL
     assert settings.vision_base_url == OLLAMA_URL
@@ -74,3 +80,45 @@ def test_data_url_fills_in_the_version():
 def test_data_url_without_a_template_raises():
     with pytest.raises(ConfigError, match="DATA_URL_TEMPLATE"):
         Settings().data_url()
+
+
+def test_project_root_holds_pyproject_and_vehicles_file():
+    assert (PROJECT_ROOT / "pyproject.toml").is_file()
+    assert (PROJECT_ROOT / "vehicles.yaml").is_file()
+
+
+def test_relative_paths_are_resolved_against_the_project_root():
+    settings = load_settings({"DATA_DIR": "cache/data", "VEHICLES_FILE": "test-vehicles.yaml"})
+
+    assert settings.data_dir == PROJECT_ROOT / "cache" / "data"
+    assert settings.vehicles_file == PROJECT_ROOT / "test-vehicles.yaml"
+
+
+def test_absolute_paths_are_kept(tmp_path):
+    settings = load_settings({"VEHICLES_FILE": str(tmp_path / "v.yaml")})
+
+    assert settings.vehicles_file == tmp_path / "v.yaml"
+
+
+def test_http_settings_come_from_the_environment():
+    settings = load_settings(
+        {"FETCH_MIN_INTERVAL": "0", "FETCH_MAX_RETRIES": "5", "FETCH_TIMEOUT": "12.5"}
+    )
+
+    assert settings.fetch_min_interval == 0.0
+    assert settings.fetch_max_retries == 5
+    assert settings.fetch_timeout == 12.5
+
+
+@pytest.mark.parametrize(
+    ("name", "raw", "message"),
+    [
+        ("FETCH_MIN_INTERVAL", "-1", "at least 0"),
+        ("FETCH_MAX_RETRIES", "2.5", "whole number"),
+        ("FETCH_TIMEOUT", "soon", "a number"),
+        ("FETCH_TIMEOUT", "0", "at least 1"),
+    ],
+)
+def test_invalid_http_settings_are_rejected(name, raw, message):
+    with pytest.raises(ConfigError, match=f"{name} must be.*{message}"):
+        load_settings({name: raw})

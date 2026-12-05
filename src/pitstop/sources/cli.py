@@ -24,11 +24,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
-from pitstop.config import load_settings
+from pitstop.config import ConfigError, Settings, load_settings
 from pitstop.sources import fueleconomy, nhtsa, obdex, tsb_files, vpic
 from pitstop.sources.http import FetchError, HttpClient
 from pitstop.sources.snapshot import Snapshot
-from pitstop.vehicles import VehicleConfig, load_vehicles
+from pitstop.vehicles import VehicleConfig, VehicleConfigError, load_vehicles
 
 logger = logging.getLogger(__name__)
 
@@ -103,10 +103,20 @@ def select_vehicles(vehicles: Sequence[VehicleConfig], spec: str) -> list[Vehicl
     return [by_id[vid] for vid in wanted]
 
 
+def build_http(settings: Settings) -> HttpClient:
+    """The HTTP client for data sources, set up from Settings (cache folder, throttle, retries)."""
+    return HttpClient(
+        settings.data_dir / "raw",
+        min_interval=settings.fetch_min_interval,
+        max_retries=settings.fetch_max_retries,
+        timeout=settings.fetch_timeout,
+    )
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
-    make_http: Callable[[Path], HttpClient] = HttpClient,
+    make_http: Callable[[Settings], HttpClient] = build_http,
     today: Callable[[], date] = date.today,
     out: TextIO | None = None,
 ) -> int:
@@ -119,13 +129,22 @@ def main(
         "--vehicles", default="all", help="'all' (default) or comma-separated vehicle IDs"
     )
     parser.add_argument("--refresh", action="store_true", help="download again, ignoring the cache")
-    parser.add_argument("--vehicles-file", type=Path, default=Path("vehicles.yaml"))
+    parser.add_argument(
+        "--vehicles-file", type=Path, help="default: VEHICLES_FILE, or vehicles.yaml in the project"
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="log every request")
     args = parser.parse_args(argv)
 
     _configure_logging(args.verbose)
-    settings = load_settings()
-    vehicles = load_vehicles(args.vehicles_file)
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        parser.error(str(exc))
+    vehicles_file = args.vehicles_file or settings.vehicles_file
+    try:
+        vehicles = load_vehicles(vehicles_file)
+    except (OSError, VehicleConfigError) as exc:
+        parser.error(f"can't read vehicles file {vehicles_file}: {exc}")
     try:
         selected = select_vehicles(vehicles, args.vehicles)
     except KeyError as exc:
@@ -134,7 +153,7 @@ def main(
 
     cache_dir = settings.data_dir / "raw"
     all_ok = True
-    with make_http(cache_dir) as http:
+    with make_http(settings) as http:
         for vehicle in selected:
             results = fetch_vehicle(http, vehicle, refresh=args.refresh, today=today)
             _print_results(out, vehicle.vehicle_id, results)
