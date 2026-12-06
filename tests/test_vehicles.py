@@ -19,6 +19,7 @@ VALID = """
     epa: {make: Honda, models: [CR-V AWD, CR-V FWD]}
   manual:
     format: pdf_single
+    files: [honda-2022-cr-v/owners-manual.pdf]
 """
 
 
@@ -35,7 +36,9 @@ def test_valid_file_loads(tmp_path):
     assert crv.year == 2022
     assert crv.source_names.nhtsa_model == "CR-V"
     assert crv.source_names.epa_models == ("CR-V AWD", "CR-V FWD")
-    assert crv.manual["format"] == "pdf_single"
+    assert crv.manual.format == "pdf_single"
+    assert crv.manual.files == ("honda-2022-cr-v/owners-manual.pdf",)
+    assert crv.manual.source_url is None
 
 
 def test_the_repo_vehicles_file_loads():
@@ -85,3 +88,33 @@ def test_missing_source_is_reported(tmp_path):
 def test_file_must_be_a_list(tmp_path):
     with pytest.raises(VehicleConfigError, match="non-empty list"):
         load_vehicles(write(tmp_path, "vehicle_id: 2022-honda-cr-v\n"))
+
+
+def test_manual_format_must_be_known(tmp_path):
+    text = VALID.replace("format: pdf_single", "format: pdf")
+
+    with pytest.raises(VehicleConfigError, match="'manual.format' must be one of: pdf_single"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_manual_files_must_be_a_non_empty_list(tmp_path):
+    text = VALID.replace("files: [honda-2022-cr-v/owners-manual.pdf]", "files: []")
+
+    with pytest.raises(VehicleConfigError, match="'manual.files'"):
+        load_vehicles(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("bad", ["/Users/me/manual.pdf", "../secrets.pdf", "a/../../b.pdf"])
+def test_manual_files_must_stay_under_the_manuals_folder(tmp_path, bad):
+    text = VALID.replace("[honda-2022-cr-v/owners-manual.pdf]", f"['{bad}']")
+
+    with pytest.raises(VehicleConfigError, match="must be a path under data/manuals/"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_the_repo_manual_has_its_source_url():
+    [crv] = [
+        v for v in load_vehicles(REPO_ROOT / "vehicles.yaml") if v.vehicle_id == "2022-honda-cr-v"
+    ]
+
+    assert crv.manual.source_url.startswith("https://content.services.honda.com/")

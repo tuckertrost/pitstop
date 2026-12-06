@@ -17,4 +17,5 @@
       models: [CR-V AWD, CR-V FWD]   # gas only: the CR-V Hybrid has its own manual
   manual:
     format: pdf_single
-    files: [honda-2022-cr-v/owners-manual.pdf]   # under data/manuals/, added in M2
+    source_url: https://content.services.honda.com/rjanisis/pubs/OM/AH/ATLA2222OM/enu/ATLA2222OM.PDF
+    files: [honda-2022-cr-v/owners-manual.pdf]   # under data/manuals/; not in Git

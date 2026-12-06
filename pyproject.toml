@@ -11,6 +11,7 @@ dependencies = [
 
 [project.scripts]
 pitstop-fetch = "pitstop.sources.cli:main"
+pitstop-ingest = "pitstop.ingest.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9.26,<0.10.0"]
@@ -30,10 +31,23 @@ testpaths = ["tests"]
 # Unit tests never touch the network. Run network tests on purpose with: pytest -m integration
 # importlib mode lets test files in different folders share a name (e.g. two test_cli.py).
 addopts = ["--strict-markers", "--import-mode=importlib", "-m", "not integration"]
-markers = ["integration: hits a real external API; skipped by default and in CI"]
+markers = ["integration: hits a real external API or needs downloaded files; skipped by default and in CI"]
+# Shared test helpers (such as tests/pdf_builder.py) import by name.
+pythonpath = ["tests"]
+filterwarnings = [
+    # PyMuPDF's compiled bindings trigger these on import; nothing to fix on our side.
+    "ignore:builtin type (SwigPyPacked|SwigPyObject|swigvarlink) has no __module__:DeprecationWarning",
+]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+ingest = [
+    "pymupdf>=2.2",
+]
+
+[tool.uv]
+# `uv sync` installs the ingest group too, so tests can build PDFs. The apps skip it.
+default-groups = ["dev", "ingest"]

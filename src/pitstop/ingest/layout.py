@@ -1,0 +1,76 @@
+"""Page measurements shared by `inspect` and the cleaning rules.
+
+Each function looks at one page (or one line) and answers a narrow question: is this line
+in the page margin, is it a pointer to another page, does this text look English.
+"""
+
+from __future__ import annotations
+
+import re
+
+from pitstop.ingest.pages import Line, Page
+
+# A line that only points elsewhere: an index entry with dot leaders ("Battery ..... 603"),
+# or a contents entry ending in a page reference ("Child Safety P. 66", "Gauges (P118)").
+POINTER_LINE = re.compile(
+    r"(\.{3,}\s*\d{1,4}(\s*,\s*\d{1,4})*"  # dot leaders, then page numbers
+    r"|\(?\bP\.?\s?\d{1,4}(\s*,\s*\d{1,4})*\)?)"  # P. 66, (P175), P. 395, 419
+    r"\s*$"
+)
+MIN_POINTER_SHARE = 0.4  # a page whose lines are mostly pointers is a contents or index page
+MIN_POINTER_LINES = 5
+
+# Margins, as shares of the page size, where running headers, footers, page numbers and
+# chapter tabs sit.
+TOP_SHARE = 0.06
+BOTTOM_SHARE = 0.06
+SIDE_SHARE = 0.06
+
+WORD = re.compile(r"[^\W\d_]+")
+ENGLISH = frozenset(
+    "the and of to in is it you that for on with as are be this or your if not when from "
+    "by at can may will do have an use into than then there these they which".split()
+)
+# Common short words of the other languages North American manuals are printed in.
+OTHER = (
+    frozenset(
+        "le la les des du et est pour une dans sur avec que qui pas ne vous votre "
+        "el los las del y para con por una que es en se no su".split()
+    )
+    - ENGLISH
+)
+MIN_OTHER_WORDS = 5
+
+
+def margin_of(line: Line, page: Page) -> str | None:
+    """Which margin a line sits in ("top", "bottom", "left", "right"), or None."""
+    x0, y0, x1, y1 = line.bbox
+    if y1 <= page.height * TOP_SHARE:
+        return "top"
+    if y0 >= page.height * (1 - BOTTOM_SHARE):
+        return "bottom"
+    if x1 <= page.width * SIDE_SHARE:
+        return "left"
+    if x0 >= page.width * (1 - SIDE_SHARE):
+        return "right"
+    return None
+
+
+def is_pointer_page(page: Page) -> bool:
+    """True when most lines point to other pages: a contents, index or quick-reference page."""
+    lines = [line.text.strip() for block in page.text_blocks for line in block.lines]
+    lines = [text for text in lines if text]
+    pointers = sum(1 for text in lines if POINTER_LINE.search(text))
+    return pointers >= MIN_POINTER_LINES and pointers >= MIN_POINTER_SHARE * len(lines)
+
+
+def looks_non_english(text: str) -> bool:
+    """True when the text has more common French or Spanish words than English ones.
+
+    Comparing languages, not only counting English words, keeps lists (an index, a fuse
+    table) from being flagged just because they have few English words.
+    """
+    words = [word.lower() for word in WORD.findall(text)]
+    english = sum(1 for word in words if word in ENGLISH)
+    other = sum(1 for word in words if word in OTHER)
+    return other >= MIN_OTHER_WORDS and other > english

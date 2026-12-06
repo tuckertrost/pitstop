@@ -10,12 +10,13 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
 
 VEHICLE_ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
+MANUAL_FORMATS = ("pdf_single", "pdf_multi", "html")
 
 
 class VehicleConfigError(ValueError):
@@ -35,6 +36,15 @@ class SourceNames:
 
 
 @dataclass(frozen=True)
+class ManualConfig:
+    """Where a vehicle's owner's manual is and which loader reads it."""
+
+    format: str  # one of MANUAL_FORMATS
+    files: tuple[str, ...]  # paths under data/manuals/, in reading order
+    source_url: str | None = None  # where the manual was downloaded from
+
+
+@dataclass(frozen=True)
 class VehicleConfig:
     """One supported vehicle, as written in vehicles.yaml."""
 
@@ -44,7 +54,7 @@ class VehicleConfig:
     model: str
     sample_vin: str
     source_names: SourceNames
-    manual: Mapping[str, Any]  # left loose until the M2 loaders define it
+    manual: ManualConfig
 
 
 def load_vehicles(path: Path) -> list[VehicleConfig]:
@@ -109,8 +119,31 @@ def _parse_vehicle(entry: object, index: int) -> VehicleConfig:
             epa_make=_text(epa, "make", f"{where}: 'source_names.epa'"),
             epa_models=tuple(epa_models),
         ),
-        manual=_mapping(entry.get("manual"), f"{where}: 'manual'"),
+        manual=_parse_manual(entry.get("manual"), where),
     )
+
+
+def _parse_manual(value: object, where: str) -> ManualConfig:
+    manual = _mapping(value, f"{where}: 'manual'")
+    format_ = manual.get("format")
+    if format_ not in MANUAL_FORMATS:
+        raise VehicleConfigError(
+            f"{where}: 'manual.format' must be one of: {', '.join(MANUAL_FORMATS)}"
+        )
+    files = manual.get("files")
+    if not isinstance(files, list) or not files:
+        raise VehicleConfigError(f"{where}: 'manual.files' must be a non-empty list of paths")
+    for file in files:
+        path = PurePosixPath(file) if isinstance(file, str) else None
+        if path is None or not file.strip() or path.is_absolute() or ".." in path.parts:
+            raise VehicleConfigError(
+                f"{where}: 'manual.files' entry {file!r} must be a path under data/manuals/, "
+                "such as honda-2022-cr-v/owners-manual.pdf"
+            )
+    source_url = manual.get("source_url")
+    if source_url is not None and not isinstance(source_url, str):
+        raise VehicleConfigError(f"{where}: 'manual.source_url' must be a URL")
+    return ManualConfig(format=format_, files=tuple(files), source_url=source_url)
 
 
 def _mapping(value: object, where: str) -> Mapping[str, Any]:
