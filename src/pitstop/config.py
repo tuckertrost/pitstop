@@ -50,6 +50,11 @@ class Settings:
     fetch_max_retries: int = 3
     fetch_timeout: float = 30.0
 
+    @property
+    def db_path(self) -> Path:
+        """The database built by `pitstop-ingest build`."""
+        return self.data_dir / "pitstop.db"
+
     def require(self, name: str) -> str:
         """Return the setting called `name`, or raise ConfigError if it isn't set.
 

@@ -32,6 +32,61 @@ Fetches recalls, complaints, safety ratings, fuel economy, TSBs and OBD-II troub
 the vehicles in `vehicles.yaml`, and caches the raw responses under `data/raw/` (not in Git).
 Later runs read the cache.
 
+## Manuals
+
+Owner's manuals are copyrighted, so they are never in Git. Download each one from the
+`source_url` in `vehicles.yaml` and save it under `data/manuals/` at the path in `files`:
+
+```bash
+curl -fL -o data/manuals/honda-2022-cr-v/owners-manual.pdf --create-dirs \
+  https://content.services.honda.com/rjanisis/pubs/OM/AH/ATLA2222OM/enu/ATLA2222OM.PDF
+```
+
+Before adding a new manual, inspect it. The report shows whether it has a text layer,
+bookmarks and printed page numbers, its running headers and footers, and its contents and
+index pages:
+
+```bash
+uv run pitstop-ingest inspect data/manuals/honda-2022-cr-v/owners-manual.pdf
+```
+
+To load and clean a vehicle's manual and write the cleaning report to
+`data/reports/{vehicle_id}-cleaning.md` (pages skipped and why, headers and footers removed, unrecognised symbols):
+
+```bash
+uv run pitstop-ingest clean --vehicles 2022-honda-cr-v
+```
+
+To also split it into chunks, the pieces of text that search will find, and list them all in
+`data/reports/{vehicle_id}-chunks.md`:
+
+```bash
+uv run pitstop-ingest chunks --vehicles 2022-honda-cr-v
+```
+
+To build the database, `data/pitstop.db`, run `build`. It does both steps above, then turns
+each chunk into an embedding and stores it. It takes about a minute, and the first run
+downloads the embedding model (about 65 MB) to `data/models`. Running it again replaces that
+vehicle's data:
+
+```bash
+uv run pitstop-ingest build --vehicles 2022-honda-cr-v
+```
+
+Then search it. This prints the chunks that best match, with their page numbers and headings:
+
+```bash
+uv run pitstop-search 2022-honda-cr-v "tire pressure"
+```
+
+Use `--full` for whole chunks instead of previews, and `-k 3` for fewer results.
+
+If the cleaning report lists unrecognised symbols, look them up on the page and add them to
+`src/pitstop/ingest/glyphs.py`.
+
+Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
+PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).
+
 ## Settings
 
 Commands that need settings read them from environment variables. To load `.env`:

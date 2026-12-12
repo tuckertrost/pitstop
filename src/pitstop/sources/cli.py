@@ -28,7 +28,7 @@ from pitstop.config import ConfigError, Settings, load_settings
 from pitstop.sources import fueleconomy, nhtsa, obdex, tsb_files, vpic
 from pitstop.sources.http import FetchError, HttpClient
 from pitstop.sources.snapshot import Snapshot
-from pitstop.vehicles import VehicleConfig, VehicleConfigError, load_vehicles
+from pitstop.vehicles import VehicleConfig, VehicleConfigError, load_vehicles, select_vehicles
 
 logger = logging.getLogger(__name__)
 
@@ -89,18 +89,6 @@ def fetch_trouble_codes(http: HttpClient, *, refresh: bool = False) -> SourceRes
     return _run(
         "OBDex trouble codes", "codes", lambda: obdex.get_trouble_codes(http, refresh=refresh)
     )
-
-
-def select_vehicles(vehicles: Sequence[VehicleConfig], spec: str) -> list[VehicleConfig]:
-    """'all', or a comma-separated list of vehicle IDs. Raises KeyError for an unknown ID."""
-    if spec.strip() == "all":
-        return list(vehicles)
-    by_id = {v.vehicle_id: v for v in vehicles}
-    wanted = [part.strip() for part in spec.split(",") if part.strip()]
-    unknown = [vid for vid in wanted if vid not in by_id]
-    if unknown or not wanted:
-        raise KeyError(", ".join(unknown) or spec)
-    return [by_id[vid] for vid in wanted]
 
 
 def build_http(settings: Settings) -> HttpClient:
