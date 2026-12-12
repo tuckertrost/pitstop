@@ -3,10 +3,14 @@ from pathlib import Path
 import pytest
 import yaml
 
+from pitstop.config import load_settings
 from pitstop.core.models import Chunk
+from pitstop.core.sqlite_store import SqliteStore
 from pitstop.evals.gold import GoldError, GoldQuestion, check_gold, contains, load_gold
 
 CRV = "2022-honda-cr-v"
+REPO_GOLD = Path(__file__).resolve().parents[2] / "evals" / "gold"
+REAL_DB = load_settings({}).db_path
 
 HORN = {
     "id": "crv-001",
@@ -188,3 +192,25 @@ def test_questions_that_match_the_manual_have_no_problems(store):
 )
 def test_problems_name_the_question_and_what_is_wrong(store, changes, problem):
     assert check_gold([question(**changes)], store) == [f"crv-001: {problem}"]
+
+
+# --- the gold sets in this project ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", sorted(REPO_GOLD.glob("*.yaml")), ids=lambda p: p.stem)
+def test_the_repo_gold_sets_load(path):
+    assert load_gold(path)
+
+
+def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
+    questions = load_gold(REPO_GOLD / f"{CRV}.yaml")
+
+    assert sum(not q.must_decline for q in questions) == 25
+    assert sum(q.must_decline for q in questions) == 5
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
+def test_the_crv_set_matches_the_real_manual():
+    with SqliteStore.open(REAL_DB) as store:
+        assert check_gold(load_gold(REPO_GOLD / f"{CRV}.yaml"), store) == []

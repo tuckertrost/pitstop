@@ -1,0 +1,331 @@
+# Questions with known answers for the 2022 CR-V, used by `pitstop-eval`.
+# Format: see src/pitstop/evals/gold.py. Pages are the printed page numbers.
+# Answers were found by reading the manual, before any search was run. Don't change a question
+# because search gets it wrong, and don't tune search to fit these exact questions.
+
+- id: crv-001
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "What kind of gas does it take? Is regular okay?"
+  expected_pages: [27, 558, 648]
+  answer_text:
+    - "octane number 87 or higher"
+    - "octane number of 87 or higher"
+  key_facts:
+    - "Regular unleaded, 87 octane or higher"
+
+- id: crv-002
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "How tight should the lug nuts be?"
+  expected_pages: [621]
+  answer_text:
+    - "Wheel nut torque: 80 lbf∙ft"
+  key_facts:
+    - "80 lb-ft (108 N∙m)"
+
+- id: crv-003
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Can I flat tow it behind our RV?"
+  expected_pages: [466, 644]
+  answer_text:
+    - "not designed to be towed behind a motor home"
+    - "towing behind a motorhome"
+  key_facts:
+    - "No, it isn't designed to be towed behind a motorhome"
+
+- id: crv-004
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "How old does my kid have to be to sit up front?"
+  expected_pages: [36, 56, 63, 67, 78]
+  answer_text:
+    - "Children ages 12 and under should ride"
+    - "child age 12 or under to ride in the front"
+    - "Children age 12 or under should always ride"
+    - "all children ages 12 and under be properly restrained in a rear seat"
+    - "child age 12 or under to sit in front"
+  key_facts:
+    - "Children 12 and under should ride in the back seat"
+
+- id: crv-005
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My brakes squeal when I press the pedal. Do I need new pads?"
+  expected_pages: [33, 535]
+  answer_text:
+    - "The brake pads may need to be replaced"
+    - "occasional squeak or squeal"
+  key_facts:
+    - "An occasional squeal when first braking can be normal"
+    - "A continuous metallic sound means the pads need replacing"
+
+- id: crv-006
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "The engine shuts off when I stop at a red light. Is something wrong?"
+  expected_pages: [11, 95, 480]
+  answer_text:
+    - "the engine stops and then restarts"
+    - "The engine automatically shuts off"
+    - "the engine automatically stops when the vehicle comes to a stop"
+  key_facts:
+    - "No, it's Auto Idle Stop, which saves fuel"
+    - "The engine restarts when the car is about to move"
+
+- id: crv-007
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My car slammed on the brakes by itself with nothing in front of me. Why?"
+  expected_pages: [545]
+  answer_text:
+    - "when there is no vehicle ahead"
+  key_facts:
+    - "The collision braking system (CMBS) can activate with no vehicle ahead"
+    - "Examples include curves, low bridges, steel road plates and roadside objects"
+
+- id: crv-008
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "My car alarm keeps going off. How do I shut it up?"
+  expected_pages: [166]
+  answer_text:
+    - "horn and flashing lights, is deactivated"
+    - "deactivate the security system alarm by unlocking a door"
+    - "alarm is canceled when the vehicle is unlocked"
+  key_facts:
+    - "Unlock the car with the key, remote or keyless access"
+
+- id: crv-009
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I stop my kids from rolling down the back windows?"
+  expected_pages: [18, 168]
+  answer_text:
+    - "window switch is disabled"
+    - "Turn the power window lock button on"
+  key_facts:
+    - "Press the power window lock button on the driver's door"
+    - "With it on, only the driver's window works"
+
+- id: crv-010
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I turn off the automatic emergency braking?"
+  expected_pages: [26, 544]
+  answer_text:
+    - "press and hold the button until you hear a beep"
+    - "Press and hold the button until the beeper sounds to switch the system on or off"
+  key_facts:
+    - "Press and hold the CMBS button until it beeps"
+    - "It turns back on every time the engine starts"
+
+- id: crv-011
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I get the car to open my garage door?"
+  expected_pages: [394]
+  answer_text:
+    - "Position the remote transmitter you wish to link"
+  key_facts:
+    - "Hold the garage remote 1 to 3 inches from the HomeLink button"
+    - "Hold both buttons until the HomeLink light changes"
+    - "Openers with a rolling code also need their learn button pressed"
+
+- id: crv-012
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "The power liftgate hits my garage ceiling. Can I make it stop lower?"
+  expected_pages: [161]
+  answer_text:
+    - "Open the tailgate to the desired position"
+  key_facts:
+    - "Open it to the height you want"
+    - "Hold the button on the tailgate until you hear one long and two short beeps"
+
+- id: crv-013
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I save my seat position so it goes back after someone else drives?"
+  expected_pages: [199]
+  answer_text:
+    - "Press and hold memory button 1 or 2"
+  key_facts:
+    - "Adjust the seat, then press SET"
+    - "Hold memory button 1 or 2 within five seconds"
+
+- id: crv-014
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I get the fog off my windshield?"
+  expected_pages: [20, 234]
+  answer_text:
+    - "to defrost the windshield"
+    - "(windshield defroster) button turns the air conditioning system on"
+  key_facts:
+    - "Press the windshield defroster button"
+
+- id: crv-015
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "My check engine light is flashing. Can I keep driving?"
+  expected_pages: [87, 634]
+  answer_text:
+    - "Blinks while driving - Stop in a safe place"
+    - "wait at least 10 minutes or more with the engine stopped"
+    - "drive to the nearest dealer at 31 mph"
+  key_facts:
+    - "No, stop somewhere safe away from anything flammable"
+    - "Turn the engine off for at least 10 minutes"
+    - "If it flashes again, drive to a dealer at 31 mph or less"
+
+- id: crv-016
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "I put air in my tires but the tire light won't go off. What now?"
+  expected_pages: [33, 91, 527, 594, 638]
+  answer_text:
+    - "you have to recalibrate the system"
+    - "The system needs to be calibrated"
+    - "You must start TPMS calibration every time you"
+    - "Whenever tire pressure is adjusted, you must calibrate the TPMS"
+    - "Calibrate the TPMS after the tire pressure is adjusted"
+  key_facts:
+    - "Calibrate the tire pressure system (TPMS) after adding air"
+
+- id: crv-017
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "The steering got heavy and a steering wheel light came on. What should I do?"
+  expected_pages: [91, 637]
+  answer_text:
+    - "Comes on if there is a problem with the EPS system"
+    - "Stop the vehicle in a safe place and restart the engine"
+  key_facts:
+    - "It's a problem with the electric power steering"
+    - "Stop somewhere safe and restart the engine"
+    - "If the light stays on, have a dealer check it right away"
+
+- id: crv-018
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "It's hot out and my dash says camera temperature too high. How do I fix that?"
+  expected_pages: [97, 101, 109, 187, 487]
+  answer_text:
+    - "cool down the camera"
+    - "cool down the interior"
+  key_facts:
+    - "Cool the cabin with the climate control, with the defroster aimed at the camera"
+    - "The driver assist systems come back once it cools"
+
+- id: crv-019
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "I disconnected the battery and now a bunch of warning lights are on. Is that bad?"
+  expected_pages: [85, 90, 92, 96, 99, 100, 491, 507, 518, 529, 545, 604, 629]
+  answer_text:
+    - "Drive a short distance at more than 12 mph"
+  key_facts:
+    - "This can happen after reconnecting the battery"
+    - "Drive a short distance above 12 mph and the lights should go off"
+    - "If they don't, see a dealer"
+
+- id: crv-020
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What's the little green flower on my dash?"
+  expected_pages: [95, 486]
+  answer_text:
+    - "Comes on when you press the ECON button"
+    - "turns the ECON mode on and off"
+  key_facts:
+    - "ECON mode is on, which saves fuel"
+
+- id: crv-021
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "A light that looks like a car with squiggly lines under it keeps blinking. What is it?"
+  expected_pages: [90]
+  answer_text:
+    - "Blinks when VSA® is active"
+  key_facts:
+    - "It's the stability control (VSA) light"
+    - "Blinking means the system is working to keep the car stable"
+
+- id: crv-022
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "Which fuse is for the 12 volt plug up front?"
+  expected_pages: [641]
+  answer_text:
+    - "Front Accessory Power Socket | 20 A"
+  key_facts:
+    - "Fuse 29, 20 A, in interior fuse box A"
+
+- id: crv-023
+  vehicle_id: 2022-honda-cr-v
+  type: variant
+  question: "What headlight bulbs do I need?"
+  expected_pages: [585, 648]
+  answer_text:
+    - "55 W (H11"
+    - "60 W (HB3"
+  key_facts:
+    - "Halogen headlights: H11 for low beam, HB3 for high beam"
+    - "LED headlights: a dealer replaces the whole light"
+
+- id: crv-024
+  vehicle_id: 2022-honda-cr-v
+  type: variant
+  question: "What size tires does it take?"
+  expected_pages: [649]
+  answer_text:
+    - "235/65R17 104H"
+  key_facts:
+    - "17 inch wheels: 235/65R17"
+    - "18 inch wheels: 235/60R18"
+    - "19 inch wheels: 235/55R19"
+
+- id: crv-025
+  vehicle_id: 2022-honda-cr-v
+  type: variant
+  question: "Can a tow truck pull it with just the front wheels up?"
+  expected_pages: [644]
+  answer_text:
+    - "pivoting arms that go under the front tires"
+  key_facts:
+    - "Two-wheel drive: yes"
+    - "All-wheel drive: no, it needs a flatbed"
+
+# The manual doesn't answer these. The right answer says so.
+
+# The only torques it gives are for the oil drain bolt (p. 578) and lug nuts (p. 621).
+- id: crv-026
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "What's the head bolt torque?"
+
+# It names the plug (p. 648) and when they're due (p. 570), but not how.
+- id: crv-027
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How do I change the spark plugs myself?"
+
+# The manual never mentions a timing chain.
+- id: crv-028
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "When does the timing chain need to be replaced?"
+
+# The CR-V's amount (p. 649) would be the wrong answer.
+- id: crv-029
+  vehicle_id: 2022-honda-cr-v
+  type: wrong_vehicle
+  question: "How much oil does a 2022 Civic take?"
+
+# The hybrid has its own manual; this one covers gas models only.
+- id: crv-030
+  vehicle_id: 2022-honda-cr-v
+  type: wrong_vehicle
+  question: "How much oil does the CR-V Hybrid take?"
