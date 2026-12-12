@@ -209,18 +209,26 @@ def test_fonts_with_any_long_text_are_not_icon_fonts():
     assert find_icon_fonts(pages) == ()
 
 
-def test_icons_are_removed_without_gluing_words():
+def test_unknown_symbol_fonts_are_reported_and_their_text_kept():
     pages = [icon_page(i) for i in range(1, 4)]
 
     result = clean_manual(manual(*pages))
 
-    assert result.icon_fonts == ("Icons",)
-    assert result.pages[0].text.splitlines() == [
-        "Important Handling Information",
-        "Read Precautions While Driving P. 476",
-        "Bluetooth® HandsFreeLink",
-        "Indicator comes on",
-    ]
+    assert result.unknown_symbols == (("Icons", "1 2 P", 9),)
+    assert "IndicatorPcomes on" in result.pages[0].text  # nothing is dropped on a guess
+
+
+def test_known_symbols_become_text():
+    lines = block(
+        (span("Shift to "), span("(P", font="TextItems"), span(".")),
+        (span("the battery's "), span("+", font="HONDACommon"), span(" terminal")),
+    )
+
+    result = clean_manual(manual(page(1, lines)))
+
+    assert result.pages[0].text == "Shift to P.\nthe battery's + terminal"
+    assert result.symbol_fonts == ("HONDACommon", "TextItems")
+    assert result.unknown_symbols == ()
 
 
 def test_private_use_glyphs_are_removed():

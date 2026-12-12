@@ -4,12 +4,17 @@ The manual is copyrighted and never in Git, so these are integration tests: run 
 `uv run pytest -m integration` after downloading it (see vehicles.yaml for the URL).
 """
 
+import re
+from collections import Counter, defaultdict
+
 import pytest
 
 from pitstop.config import PROJECT_ROOT
+from pitstop.ingest.chunking import MAX_TOKENS, bge_token_counter, chunk_sections
 from pitstop.ingest.inspect import PrintedRun, inspect_pdf
 from pitstop.ingest.loaders import load_manual
 from pitstop.ingest.normalize import clean_manual
+from pitstop.ingest.structure import build_sections
 from pitstop.vehicles import load_vehicles
 
 MANUAL = PROJECT_ROOT / "data/manuals/honda-2022-cr-v/owners-manual.pdf"
@@ -18,6 +23,14 @@ pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(not MANUAL.exists(), reason="CR-V manual not downloaded"),
 ]
+
+
+@pytest.fixture(scope="module")
+def crv():
+    """The loaded manual and its cleaned pages. Loading takes about 40 seconds."""
+    [vehicle] = [v for v in load_vehicles(PROJECT_ROOT / "vehicles.yaml") if v.year == 2022]
+    manual = load_manual(vehicle.manual, PROJECT_ROOT / "data/manuals")
+    return manual, clean_manual(manual, vehicle.manual.skip_pages)
 
 
 def test_crv_manual_layout():
@@ -31,15 +44,66 @@ def test_crv_manual_layout():
     assert ("Contents", 6, 7) in report.skip_sections
 
 
-def test_crv_manual_cleaning():
-    [crv] = [v for v in load_vehicles(PROJECT_ROOT / "vehicles.yaml") if v.year == 2022]
-    result = clean_manual(load_manual(crv.manual, PROJECT_ROOT / "data/manuals"))
+def test_crv_manual_cleaning(crv):
+    _, result = crv
     kept = {page.position: page for page in result.pages}
 
     assert not set(range(663, 673)) & kept.keys()  # the index
     assert not {6, 7} & kept.keys()  # contents
-    assert "HONDACommon" in result.icon_fonts
+    assert "TextItems" in result.symbol_fonts
+    assert result.unknown_symbols == ()
+    assert "Shift to P and depress the brake pedal" in kept[27].text  # the P is a symbol
+    assert "battery positive + terminal" in kept[629].text
     tires = kept[597].text  # printed page 595
     assert tires.startswith("Tire and Loading Information Label")
     assert "P235/60 R18 102T" in tires
     assert "uu" not in tires and "Continued" not in tires
+
+
+def test_crv_heading_paths_match_the_printed_breadcrumbs(crv):
+    """Honda prints "section > topic" above each page: an answer key for our headings."""
+    manual, result = crv
+    paths = defaultdict(list)
+    for section in build_sections(result.pages, manual.bookmarks):
+        for passage in section.all_passages:
+            paths[passage.position].append([_key(title) for title in section.path])
+
+    checked, wrong = 0, []
+    for page in result.pages:
+        for line in page.margin_lines:
+            if not any(span.font == "HONDACommon" for span in line.spans):
+                continue
+            text = "".join("|" if s.font == "HONDACommon" else s.text for s in line.spans)
+            crumbs = [_key(part) for part in text.split("|") if part.strip()]
+            checked += 1
+            if not any(path[1 : 1 + len(crumbs)] == crumbs for path in paths[page.position]):
+                wrong.append((page.position, text))
+
+    assert checked == 540
+    assert wrong == []
+
+
+def test_crv_chunks(crv):
+    manual, result = crv
+    chunks = chunk_sections(build_sections(result.pages, manual.bookmarks), bge_token_counter())
+
+    assert max(chunk.token_count for chunk in chunks) <= MAX_TOKENS
+    # Every word on the kept pages is in a chunk or a heading path.
+    words = Counter(w for page in result.pages for w in _words(page.text))
+    found = Counter(w for chunk in chunks for w in _words(chunk.text))
+    titles = {w for chunk in chunks for w in _words(" ".join(chunk.heading_path))}
+    assert (words - found).keys() <= titles
+
+    fuses = [c for c in chunks if "Circuit Protected | Amps" in c.text and c.printed_start == "640"]
+    assert any("24 | Horn | 10 A" in c.text.splitlines() for c in fuses)
+    [capacity] = [c for c in chunks if "Fuel Tank Capacity | 14 US gal (53 L)" in c.text]
+    assert capacity.heading_path == ("Information", "Specifications", "Fuel")
+    assert capacity.kind == "table"
+
+
+def _key(title: str) -> str:
+    return re.sub(r"\W+", "", title).casefold()
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text)

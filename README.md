@@ -51,11 +51,21 @@ uv run pitstop-ingest inspect data/manuals/honda-2022-cr-v/owners-manual.pdf
 ```
 
 To load and clean a vehicle's manual and write the cleaning report to
-`data/reports/{vehicle_id}-cleaning.md` (pages skipped and why, headers and footers removed):
+`data/reports/{vehicle_id}-cleaning.md` (pages skipped and why, headers and footers removed, unrecognised symbols):
 
 ```bash
 uv run pitstop-ingest clean --vehicles 2022-honda-cr-v
 ```
+
+To also split it into chunks, the pieces of text that search will find, and list them all in
+`data/reports/{vehicle_id}-chunks.md`:
+
+```bash
+uv run pitstop-ingest chunks --vehicles 2022-honda-cr-v
+```
+
+If the cleaning report lists unrecognised symbols, look them up on the page and add them to
+`src/pitstop/ingest/glyphs.py`.
 
 Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
 PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).

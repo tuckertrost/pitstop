@@ -25,7 +25,8 @@ def result(**changes) -> CleaningResult:
             SkippedPage(8, "6", "'Index' section (bookmark)"),
         ),
         margin_text=(MarginText("bottom", "#", 6), MarginText("top", "a|b", 3)),
-        icon_fonts=("HONDACommon",),
+        symbol_fonts=("HONDACommon",),
+        unknown_symbols=(("OtherIcons", "a b", 9),),
         two_column_pages=4,
         rejoined=("seat-backs",),
         total_pages=8,
@@ -43,7 +44,8 @@ def test_report_lists_what_was_dropped_and_why():
     assert "| 'Index' section (bookmark) | 7-8 | 2 | 5-6 |" in text
     assert "| bottom | `#` | 6 |" in text
     assert "| top | `a\\|b` | 3 |" in text  # pipes escaped, so the table holds
-    assert "- HONDACommon" in text
+    assert "Translated into text: HONDACommon." in text
+    assert "- OtherIcons: `a b` (9 times)" in text
     assert "Pages read column by column: 4" in text
     assert "(for example `seat-backs`)" in text
     assert "Kept pages with little text (under 80 characters)\n\nNone." in text
@@ -56,8 +58,9 @@ def test_report_lists_kept_pages_with_little_text():
 
 
 def test_report_says_none_when_nothing_was_removed():
-    empty = result(skipped=(), margin_text=(), icon_fonts=(), rejoined=())
+    empty = result(skipped=(), margin_text=(), symbol_fonts=(), unknown_symbols=(), rejoined=())
 
     text = cleaning_report(empty, "v", ("m.pdf",))
 
-    assert text.count("None.") == 4  # skipped, running text, icons, little text
+    assert text.count("None.") == 3  # skipped, running text, little text
+    assert "No unrecognised symbols." in text

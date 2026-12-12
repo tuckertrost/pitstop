@@ -1,5 +1,5 @@
 import pytest
-from pdf_builder import Image, Text, manual_page
+from pdf_builder import Image, Table, Text, manual_page
 
 from pitstop.ingest.loaders import ManualLoadError, load_manual
 from pitstop.ingest.loaders.pdf_single import read_bookmarks, read_pdf
@@ -122,3 +122,22 @@ def test_formats_without_a_loader_say_so(tmp_path):
 
     with pytest.raises(ManualLoadError, match="No loader for manual format 'html'"):
         load_manual(manual, tmp_path)
+
+
+def test_table_areas_are_found_only_when_asked_for(make_pdf):
+    table = Table(40, 100, [["Circuit", "Amps"], ["Horn", "10 A"], ["Wiper", "15 A"]])
+    path = make_pdf([[Text(40, 60, "Fuses"), table]])
+
+    [without] = read_pdf(path, source_file="m.pdf")
+    [with_tables] = read_pdf(path, source_file="m.pdf", tables=True)
+
+    assert without.table_areas == ()
+    [(x0, y0, x1, y1)] = with_tables.table_areas
+    inside = [
+        line.text.strip()
+        for block in with_tables.text_blocks
+        for line in block.lines
+        if x0 <= sum(line.bbox[::2]) / 2 <= x1 and y0 <= sum(line.bbox[1::2]) / 2 <= y1
+    ]
+    assert sorted(inside) == ["10 A", "15 A", "Amps", "Circuit", "Horn", "Wiper"]
+    assert with_tables.text_blocks == without.text_blocks  # the text stays where it was

@@ -28,7 +28,18 @@ class Image:
     rect: tuple[float, float, float, float]
 
 
-Item = Text | Image
+@dataclass(frozen=True)
+class Table:
+    """A ruled table, its top-left corner at (x, y)."""
+
+    x: float
+    y: float
+    rows: Sequence[Sequence[str]]
+    column_width: float = 100
+    row_height: float = 16
+
+
+Item = Text | Image | Table
 
 
 def build_pdf(
@@ -45,6 +56,8 @@ def build_pdf(
                 pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 4, 3), False)
                 pixmap.clear_with(200)
                 page.insert_image(pymupdf.Rect(item.rect), pixmap=pixmap)
+            elif isinstance(item, Table):
+                _draw_table(page, item)
             else:
                 page.insert_text(
                     (item.x, item.y),
@@ -66,3 +79,11 @@ def manual_page(printed: int | None, *body: Item, header: str = "uuDrivinguTires
     if printed is not None:
         items.append(Text(570 if printed % 2 else 13, 407, str(printed), size=10))
     return items
+
+
+def _draw_table(page: pymupdf.Page, table: Table) -> None:
+    for r, row in enumerate(table.rows):
+        for c, text in enumerate(row):
+            x, y = table.x + c * table.column_width, table.y + r * table.row_height
+            page.draw_rect(pymupdf.Rect(x, y, x + table.column_width, y + table.row_height))
+            page.insert_text((x + 4, y + 11), text, fontsize=9, fontname="helv")

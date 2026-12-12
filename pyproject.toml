@@ -46,6 +46,7 @@ dev = [
 ]
 ingest = [
     "pymupdf>=2.2",
+    "tokenizers>=0.23.3",
 ]
 
 [tool.uv]

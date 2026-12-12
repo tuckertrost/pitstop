@@ -8,7 +8,7 @@ In order, cleaning:
 3. takes out running headers, footers, page numbers and side tabs: margin text that repeats
    on many pages, or margin text in a style that does (a breadcrumb header changes its
    words but not its size);
-4. removes icon fonts, whose glyphs read as stray letters ("uu", "1", "P");
+4. translates symbol fonts, whose icons read as stray letters (see `glyphs.py`);
 5. drops pages left blank, or saying they are intentionally blank;
 6. drops pages that look like another language;
 7. reads two-column pages column by column, and rejoins lines split at a hyphen.
@@ -27,13 +27,14 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
+from pitstop.ingest.glyphs import GLYPHS, translate
 from pitstop.ingest.layout import (
     contents_and_index,
     is_pointer_page,
     looks_non_english,
     margin_of,
 )
-from pitstop.ingest.pages import Line, Manual, Page, Span, TextBlock
+from pitstop.ingest.pages import Line, Manual, Page, TextBlock
 
 # Margin text is running text when its words repeat on this share of pages (and at least
 # MIN_REPEATS pages), or its style does on STYLE_SHARE of pages.
@@ -43,15 +44,14 @@ STYLE_SHARE = 0.20
 # Margin text this much bigger than body text is a title, not a running header.
 TITLE_SIZE = 1.3
 
-# A font is an icon font when every span in it is at most this long, and at least
+# A font looks like a symbol font when every span in it is at most this long, and at least
 # ICON_ALNUM_SHARE of its spans are letters or digits (icons drawn with letter glyphs).
-# Real symbols such as ® or ● aren't letters, so their fonts are kept.
+# Such a font is reported if glyphs.py can't translate it. Its text is never dropped.
 ICON_MAX_CHARS = 2
 ICON_MIN_SPANS = 5
 ICON_ALNUM_SHARE = 0.3
 
 BLANK_NOTICE = re.compile(r"^\s*this page (is )?intentionally left blank\.?\s*$", re.IGNORECASE)
-PRIVATE_USE = re.compile("[-]")  # font-specific glyphs with no meaning as text
 SOFT_HYPHEN = "­"
 
 # A column gutter is looked for in this middle share of the page width.
@@ -79,7 +79,8 @@ class CleaningResult:
     pages: tuple[Page, ...]  # the kept pages, cleaned, in reading order
     skipped: tuple[SkippedPage, ...]
     margin_text: tuple[MarginText, ...]  # running text taken out, most frequent first
-    icon_fonts: tuple[str, ...]
+    symbol_fonts: tuple[str, ...]  # fonts translated into text
+    unknown_symbols: tuple[tuple[str, str, int], ...]  # (font, symbols, count) left to look up
     two_column_pages: int
     rejoined: tuple[str, ...]  # words rejoined across a line break, e.g. "seat-backs"
     total_pages: int
@@ -103,7 +104,7 @@ def clean_manual(manual: Manual, skip_pages: Iterable[tuple[str, int]] = ()) -> 
             skipped.setdefault(page.position, "mostly references to other pages")
 
     running = _running_margin_text(pages)
-    icon_fonts = find_icon_fonts(pages)
+    unknown: Counter[tuple[str, str]] = Counter()
 
     kept: list[Page] = []
     rejoined: list[str] = []
@@ -112,7 +113,7 @@ def clean_manual(manual: Manual, skip_pages: Iterable[tuple[str, int]] = ()) -> 
         if page.position in skipped:
             continue
         page = _remove_margin_text(page, running)
-        page = _remove_icons(page, icon_fonts)
+        page = _translate_symbols(page, unknown)
         text = page.text.strip()
         if not text:
             skipped[page.position] = "blank"
@@ -135,7 +136,8 @@ def clean_manual(manual: Manual, skip_pages: Iterable[tuple[str, int]] = ()) -> 
             if position in by_position
         ),
         margin_text=_margin_summary(pages, running),
-        icon_fonts=icon_fonts,
+        symbol_fonts=tuple(sorted(_fonts(pages) & GLYPHS.keys())),
+        unknown_symbols=_unknown_symbols(pages, unknown),
         two_column_pages=two_column,
         rejoined=tuple(rejoined),
         total_pages=len(pages),
@@ -233,11 +235,11 @@ def _body_size(pages: Sequence[Page]) -> float:
     return sizes.most_common(1)[0][0] if sizes else 0.0
 
 
-# --- icon fonts ---------------------------------------------------------------------------
+# --- symbol fonts -------------------------------------------------------------------------
 
 
 def find_icon_fonts(pages: Sequence[Page]) -> tuple[str, ...]:
-    """Fonts that draw icons with letter or digit glyphs, such as Honda's arrows."""
+    """Fonts that seem to draw icons with letter or digit glyphs, such as Honda's arrows."""
     spans: Counter[str] = Counter()
     letters: Counter[str] = Counter()
     too_long: set[str] = set()
@@ -264,13 +266,39 @@ def find_icon_fonts(pages: Sequence[Page]) -> tuple[str, ...]:
     )
 
 
-def _remove_icons(page: Page, icon_fonts: Sequence[str]) -> Page:
-    icons = set(icon_fonts)
+def _fonts(pages: Sequence[Page]) -> set[str]:
+    return {
+        span.font
+        for page in pages
+        for block in page.text_blocks
+        for line in block.lines
+        for span in line.spans
+    }
+
+
+def _unknown_symbols(
+    pages: Sequence[Page], unknown: Counter[tuple[str, str]]
+) -> tuple[tuple[str, str, int], ...]:
+    """Symbols nothing translates: single glyphs, then whole fonts that look like icons."""
+    found = [(font, char, count) for (font, char), count in unknown.items()]
+    for font in find_icon_fonts(pages):
+        if font not in GLYPHS:
+            chars: Counter[str] = Counter()
+            for page in pages:
+                for block in page.text_blocks:
+                    for line in block.lines:
+                        chars.update(s.text.strip() for s in line.spans if s.font == font)
+            chars.pop("", None)
+            found.append((font, " ".join(sorted(chars)), chars.total()))
+    return tuple(sorted(found))
+
+
+def _translate_symbols(page: Page, unknown: Counter[tuple[str, str]]) -> Page:
     blocks = []
     for block in page.text_blocks:
         lines = []
         for line in block.lines:
-            spans = _without_icons(line.spans, icons)
+            spans = translate(line.spans, unknown)
             if "".join(span.text for span in spans).strip():
                 lines.append(replace(line, spans=spans))
         if lines:
@@ -289,26 +317,6 @@ def _with_lines(block: TextBlock, lines: Sequence[Line]) -> TextBlock:
             max(line.bbox[3] for line in lines),
         ),
     )
-
-
-def _without_icons(spans: Sequence[Span], icons: set[str]) -> tuple[Span, ...]:
-    """Drop icon spans and meaningless glyphs; keep a space where an icon separated words."""
-    kept: list[Span] = []
-    gap = False
-    for span in spans:
-        if span.font in icons:
-            gap = True
-            continue
-        text = PRIVATE_USE.sub("", span.text)
-        if not text:
-            continue
-        if gap and kept and not kept[-1].text.endswith(" ") and not text.startswith(" "):
-            text = " " + text
-        gap = False
-        kept.append(replace(span, text=text) if text != span.text else span)
-    if kept:  # an icon at the start of a line leaves no leading space behind
-        kept[0] = replace(kept[0], text=kept[0].text.lstrip())
-    return tuple(kept)
 
 
 # --- reading order ------------------------------------------------------------------------

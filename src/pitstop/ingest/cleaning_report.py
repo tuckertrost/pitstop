@@ -60,16 +60,21 @@ def cleaning_report(result: CleaningResult, vehicle_id: str, files: tuple[str, .
     else:
         out.append("None.")
 
-    out += ["", "## Icon fonts removed", ""]
-    if result.icon_fonts:
-        out.append(
-            "Fonts that draw icons with letter or digit glyphs; their text would read as "
-            "stray letters."
-        )
-        out.append("")
-        out += [f"- {font}" for font in result.icon_fonts]
+    out += ["", "## Symbols", ""]
+    if result.symbol_fonts:
+        out.append(f"Translated into text: {', '.join(result.symbol_fonts)}.")
+    if result.unknown_symbols:
+        out += [
+            "",
+            "**Not recognised.** Look these up on the page and add them to `glyphs.py`; until "
+            "then they read as stray letters or are missing:",
+            "",
+        ]
+        for font, symbols, count in result.unknown_symbols:
+            shown = symbols.encode("unicode_escape").decode()
+            out.append(f"- {font}: `{shown}` ({count} times)")
     else:
-        out.append("None.")
+        out.append("No unrecognised symbols.")
 
     out += [
         "",

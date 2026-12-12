@@ -88,3 +88,17 @@ def test_clean_with_a_missing_manual_fails_with_a_message(settings, capsys):
 
     assert exit_info.value.code == 2
     assert "Manual file not found" in capsys.readouterr().err
+
+
+def test_chunks_writes_both_reports(settings):
+    out = io.StringIO()
+
+    code = main(
+        ["chunks"], settings=settings, out=out, make_counter=lambda: lambda text: len(text.split())
+    )
+
+    assert code == 0
+    report = settings.data_dir / "reports" / "2022-honda-cr-v-chunks.md"
+    assert "2022-honda-cr-v: 1 chunks." in out.getvalue()
+    assert "Check the tire pressure once a month" in report.read_text()
+    assert (settings.data_dir / "reports" / "2022-honda-cr-v-cleaning.md").exists()

@@ -31,14 +31,23 @@ def load(manual: ManualConfig, manuals_dir: Path) -> Manual:
     [name] = manual.files
     path = manuals_dir / name
     return Manual(
-        pages=tuple(read_pdf(path, source_file=name)), bookmarks=tuple(read_bookmarks(path))
+        pages=tuple(read_pdf(path, source_file=name, tables=True)),
+        bookmarks=tuple(read_bookmarks(path)),
     )
 
 
-def read_pdf(path: Path, *, source_file: str, first_position: int = 1) -> list[Page]:
-    """Read one PDF into pages numbered from `first_position`."""
+def read_pdf(
+    path: Path, *, source_file: str, first_position: int = 1, tables: bool = False
+) -> list[Page]:
+    """Read one PDF into pages numbered from `first_position`.
+
+    `tables` also finds where the tables are, which is slow (about 30 seconds for 670 pages).
+    Only their areas are kept: PyMuPDF's own table cells merge side-by-side tables and lump
+    rows together, which in a fuse table could put the wrong rating beside a fuse.
+    """
     with _open_pdf(path) as doc:
         raw = [_read_page(page) for page in doc]
+        areas = [_table_areas(page) if tables else () for page in doc]
 
     printed = assign_printed_pages(
         [number_candidates(blocks, height) for _, height, blocks, _ in raw]
@@ -53,6 +62,7 @@ def read_pdf(path: Path, *, source_file: str, first_position: int = 1) -> list[P
             height=height,
             text_blocks=blocks,
             image_blocks=images,
+            table_areas=areas[index],
         )
         for index, (width, height, blocks, images) in enumerate(raw)
     ]
@@ -79,6 +89,10 @@ def _read_page(
         for info in page.get_image_info(xrefs=True)
     )
     return round(page.rect.width, 1), round(page.rect.height, 1), tuple(blocks), images
+
+
+def _table_areas(page: pymupdf.Page) -> tuple[BBox, ...]:
+    return tuple(_bbox(table.bbox) for table in page.find_tables().tables)
 
 
 def _line(raw: dict) -> Line:

@@ -96,6 +96,8 @@ class Page:
     height: float
     text_blocks: tuple[TextBlock, ...]
     image_blocks: tuple[ImageBlock, ...]
+    # Where the page's tables are. Their text stays in `text_blocks`.
+    table_areas: tuple[BBox, ...] = ()
     # Running headers, footers and side tabs that cleaning took out of `text_blocks`. Kept
     # because a breadcrumb header can name the page's section.
     margin_lines: tuple[Line, ...] = ()
