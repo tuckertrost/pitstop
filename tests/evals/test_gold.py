@@ -238,7 +238,7 @@ def test_practice_questions_are_not_gold_questions():
     gold = load_gold(REPO_GOLD / f"{CRV}.yaml")
     practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
 
-    assert len(practice) == 60
+    assert len(practice) == 90
     assert not {q.id for q in gold} & {q.id for q in practice}
     assert not {q.question.casefold() for q in gold} & {q.question.casefold() for q in practice}
     assert not {p for q in gold for p in q.answer_text} & {

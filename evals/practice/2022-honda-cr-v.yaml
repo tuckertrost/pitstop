@@ -1,8 +1,14 @@
 # Practice questions for the 2022 CR-V, for trying out changes to search:
 #     uv run pitstop-eval --suite retrieval --questions practice
-# The format is the same as in evals/gold/. The sections they ask about were picked at random
-# from every chapter, leaving out the gold questions' pages, and the answers were found by
-# reading the manual. No search was run on them before they were finished.
+# The format is the same as in evals/gold/. The answers were found by reading the manual, and no
+# search was run on a question before it was finished.
+#
+# p01 to p60 ask about sections picked at random from every chapter, leaving out the gold
+# questions' pages. They were written right after reading the section, which makes them easier
+# than an owner's questions.
+# p61 to p90 were written by someone who had only a list of plain topics and never saw the manual.
+# They are the first ones, spread over the topics, that the manual answers and that don't repeat
+# another question here or in evals/gold/.
 
 - id: crv-p01
   vehicle_id: 2022-honda-cr-v
@@ -664,3 +670,357 @@
     - "you may call the Vehicle Safety Hotline"
   key_facts:
     - "Contact NHTSA at 1-888-327-4236 or safercar.gov"
+
+- id: crv-p61
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My back doors won't open from the inside but the fronts work fine. My kids are stuck until I let them out, what's going on?"
+  expected_pages: [32, 152]
+  answer_text:
+    - "Check if the childproof lock is in the lock position"
+    - "The childproof door locks prevent the rear doors"
+  key_facts:
+    - "The childproof locks are on"
+    - "Open the door from outside and slide the lever on the edge of the door to unlock"
+
+- id: crv-p62
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "When I press unlock only the driver's door opens. How do I get all of them to unlock at once?"
+  expected_pages: [133, 147, 389]
+  answer_text:
+    - "The remaining doors and tailgate unlock"
+    - "Sets up either the driver’s door or all doors to unlock"
+    - "Sets up the driver’s door or all the doors to unlock"
+  key_facts:
+    - "Press unlock a second time"
+    - "To make one press do it, set Key and Remote Unlock Mode to All Doors"
+
+- id: crv-p63
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I fold the back seats down flat so I can fit a bike?"
+  expected_pages: [208]
+  answer_text:
+    - "Pull the release lever and fold down the seat"
+  key_facts:
+    - "Put away the center seat belt and lower the head restraint"
+    - "Pull the release lever and fold the seat down"
+
+- id: crv-p64
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Where are the hooks for strapping in my daughter's car seat?"
+  expected_pages: [71]
+  answer_text:
+    - "Locate the lower anchors under the marks"
+  key_facts:
+    - "The lower anchors are in the rear seats, under the marks"
+
+- id: crv-p65
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "I'm 7 months pregnant, how should I be wearing the seatbelt?"
+  expected_pages: [48]
+  answer_text:
+    - "keep the lap part of the belt as low as possible across the hips"
+  key_facts:
+    - "Lap belt as low as possible across the hips"
+    - "Shoulder belt across the chest, off the belly"
+    - "Sit upright with the seat as far back as you can"
+
+- id: crv-p66
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "It says the passenger airbag is off when my wife is sitting there. Is that normal?"
+  expected_pages: [63, 64]
+  answer_text:
+    - "The indicator comes on to alert you that the passenger’s airbag has been turned off"
+    - "For a small adult, depending on physique and posture"
+  key_facts:
+    - "No, it shouldn't be off with an adult there, though it can happen with a small adult or someone not sitting upright"
+    - "Fix how they're sitting, then turn the car off and on. If it stays on, see a dealer and don't let them ride there"
+
+- id: crv-p67
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "There's a little wrench on my dash with a letter and a number next to it, what does that mean?"
+  expected_pages: [103, 567, 568, 569, 570, 571]
+  answer_text:
+    - "Appears when the scheduled maintenance is due soon"
+    - "Select the Maintenance Minder to see maintenance items that are due soon"
+    - "There is a list of maintenance main and sub items"
+    - "it displays codes for maintenance items due"
+    - "Replace engine oil*1 and oil filter"
+    - "Rotate tires"
+  key_facts:
+    - "Service is due"
+    - "The letter is the main service, like A for an oil change, and the number is an extra item, like 1 for rotating the tires"
+
+- id: crv-p68
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "What does the red oil can symbol mean?"
+  expected_pages: [87, 633]
+  answer_text:
+    - "Comes on when the engine oil pressure is low"
+  key_facts:
+    - "The oil pressure is low"
+    - "Stop somewhere safe right away, turn off the engine and check the oil"
+
+- id: crv-p69
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "My brights keep turning on and off by themselves at night, how do I make them stop?"
+  expected_pages: [188, 189]
+  answer_text:
+    - "If you want to manually switch the headlights between"
+    - "You can turn the auto high-beam system off"
+  key_facts:
+    - "That's the auto high-beam system"
+    - "To turn it off, park with the light switch in AUTO and hold the lever toward you for at least 40 seconds"
+
+- id: crv-p70
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "how do i turn on the back window wiper"
+  expected_pages: [193]
+  answer_text:
+    - "Change the wiper switch setting according to the amount of rain"
+  key_facts:
+    - "Turn the rear wiper switch to INT or ON"
+
+- id: crv-p71
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Is there a way to open the sunroof just a crack to let some air in?"
+  expected_pages: [171, 174]
+  answer_text:
+    - "Push on the center of the moonroof switch"
+    - "Push on the center of the panoramic roof switch"
+  key_facts:
+    - "Yes, push on the center of the switch to tilt it up"
+
+- id: crv-p72
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I turn on the heated seats?"
+  expected_pages: [230, 231]
+  answer_text:
+    - "Press the seat heater button"
+  key_facts:
+    - "Press the seat heater button: once for high, twice for medium, three times for low, four times for off"
+
+- id: crv-p73
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I keep the smell from outside from coming in through the vents? I'm stuck behind a garbage truck."
+  expected_pages: [234]
+  answer_text:
+    - "Recirculates air from the vehicle’s interior"
+  key_facts:
+    - "Press the recirculation button"
+
+- id: crv-p74
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Where can I plug in a tire pump or a cooler, is there one of those old cigarette lighter plugs?"
+  expected_pages: [222]
+  answer_text:
+    - "Open the console lid and the cover to use it"
+  key_facts:
+    - "There's a 12-volt socket inside the center console"
+    - "It handles up to 180 watts"
+
+- id: crv-p75
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I connect my new iPhone to the car?"
+  expected_pages: [329, 330, 401, 402, 427]
+  answer_text:
+    - "Select HandsFreeLink from your phone"
+    - "From your phone, select HandsFreeLink"
+    - "After you have connected your iPhone to the system via the 1.5A USB port"
+    - "If you connect an Apple CarPlayTM-compatible iPhone to the system"
+  key_facts:
+    - "Pair it over Bluetooth while parked, from the car's phone menu"
+    - "For CarPlay, plug it into the 1.5A USB port"
+
+- id: crv-p76
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "The clock is an hour off since daylight savings, how do I change it?"
+  expected_pages: [15, 138, 139, 375]
+  answer_text:
+    - "Press and hold the MENU/CLOCK button"
+    - "Select Clock Adjustment"
+    - "then Clock Adjustment"
+    - "automatically adjust the clock to daylight savings time"
+  key_facts:
+    - "Go to Settings, Clock, Clock Adjustment, or hold the MENU/CLOCK button on cars without the touchscreen"
+
+- id: crv-p77
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "I bought this car used and the last owner's phone and contacts are still in there. How do I wipe everything?"
+  expected_pages: [385, 391, 405, 429]
+  answer_text:
+    - "reset all settings to default and delete all personal data"
+    - "Resets all the settings to their factory default"
+    - "Rotate to select Delete Device"
+    - "Select a phone you want to delete"
+  key_facts:
+    - "Do a Factory Data Reset: Settings, System, Others"
+    - "You can also delete just the old phone"
+
+- id: crv-p78
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I save my favorite radio stations?"
+  expected_pages: [253, 296, 297, 300, 302]
+  answer_text:
+    - "To store a station"
+    - "to store that station"
+    - "To store a channel"
+  key_facts:
+    - "Tune to the station, then hold a preset button"
+
+- id: crv-p79
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "I push the start button and it just lights up but the engine doesn't start. What am I doing wrong?"
+  expected_pages: [25, 176, 471]
+  answer_text:
+    - "depress the brake pedal when starting the engine"
+    - "Without pressing the brake pedal"
+    - "Check that the shift lever is in P, then depress the brake pedal"
+  key_facts:
+    - "Hold the brake pedal down while you press the button, with the car in P"
+
+- id: crv-p80
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "What's the L on the shifter for and when would I use it?"
+  expected_pages: [25, 478]
+  answer_text:
+    - "Used to further increase engine braking"
+  key_facts:
+    - "L is low: it gives more engine braking, for going up or down hills"
+
+- id: crv-p81
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "There's a button that says brake hold, what does it do?"
+  expected_pages: [536]
+  answer_text:
+    - "Keeps the brake applied after releasing the brake pedal until the accelerator"
+  key_facts:
+    - "It keeps the brakes on after you stop, until you press the gas"
+    - "Don't use it for parking or on steep or slippery hills"
+
+- id: crv-p82
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "The steering wheel keeps tugging at me when I get near the line on the highway. How do I turn that off?"
+  expected_pages: [507, 512]
+  answer_text:
+    - "To cancel the LKAS"
+    - "Press the RDM button to turn the system on and off"
+  key_facts:
+    - "Press the LKAS or MAIN button to turn off lane keeping"
+    - "Press the RDM button to turn off road departure mitigation"
+
+- id: crv-p83
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "What's the little orange light that comes on in my side mirror when a car goes by?"
+  expected_pages: [520, 521]
+  answer_text:
+    - "When the system detects vehicles approaching from behind in adjacent lanes"
+    - "A vehicle enters the alert zone from behind"
+  key_facts:
+    - "It's the blind spot system telling you a car is beside or behind you"
+
+- id: crv-p84
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "Got a message about the front sensor being blocked after driving through a snowstorm. What do I clean off and where is it?"
+  expected_pages: [97, 101, 109, 110, 188, 488]
+  answer_text:
+    - "When the radar sensor gets dirty, stop your vehicle"
+    - "When the front window gets dirty, stop your vehicle"
+    - "The area around the radar sensor is blocked by dirt"
+    - "Park your vehicle in a safe place, and clean the windshield"
+  key_facts:
+    - "The radar sensor is in the front grille. Wipe it with a soft cloth"
+    - "The camera is behind the rearview mirror. Clean the windshield in front of it"
+
+- id: crv-p85
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "how much air goes in the tires"
+  expected_pages: [649]
+  answer_text:
+    - "32 (220 [2.2])"
+  key_facts:
+    - "17-inch wheels: 32 psi front, 30 rear"
+    - "18-inch: 33 front, 30 rear"
+    - "19-inch: 33 front and rear"
+    - "Compact spare: 60"
+
+- id: crv-p86
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "What kind of oil does it take and how much does it hold?"
+  expected_pages: [579, 649]
+  answer_text:
+    - "3.7 US qt (3.5 L)"
+  key_facts:
+    - "0W-20"
+    - "3.7 quarts with a new filter, 3.4 without"
+
+- id: crv-p87
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Where do I pour the washer fluid? I don't want to put it in the wrong hole."
+  expected_pages: [573, 584]
+  answer_text:
+    - "Washer Fluid (Blue Cap)"
+    - "Pour the washer fluid carefully"
+  key_facts:
+    - "Under the hood, in the reservoir with the blue cap"
+
+- id: crv-p88
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "I've got a flat on the side of the highway and I've never changed a tire. Where's the spare and what do I do first?"
+  expected_pages: [30, 617, 618]
+  answer_text:
+    - "replace the flat tire with the compact spare tire in the cargo area"
+    - "Park the vehicle on a firm, level, non-slippery surface"
+    - "Take the jack out of the spare tire area"
+  key_facts:
+    - "Park on firm, level ground, set the parking brake, put it in P and turn on the hazard lights"
+    - "The spare and jack are under the cargo area floor"
+
+- id: crv-p89
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Battery is dead and my neighbor has jumper cables. Which clamp goes where?"
+  expected_pages: [627, 628]
+  answer_text:
+    - "Connect the first jumper cable to your vehicle"
+    - "Connect the other end of the second jumper cable to the engine mounting bolt"
+  key_facts:
+    - "First cable: your + to the other battery's +"
+    - "Second cable: the other battery's - to your engine mounting bolt, not your battery"
+
+- id: crv-p90
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "How heavy of a trailer can I pull? Thinking about renting a small U-Haul to move my son to college."
+  expected_pages: [461]
+  answer_text:
+    - "must not exceed 1,500 lbs"
+  key_facts:
+    - "1,500 lbs, counting the trailer and everything in it"
