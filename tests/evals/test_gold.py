@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -7,10 +8,14 @@ from pitstop.config import load_settings
 from pitstop.core.models import Chunk
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.evals.gold import GoldError, GoldQuestion, check_gold, contains, load_gold
+from pitstop.ingest.loaders import load_manual
+from pitstop.ingest.normalize import clean_manual
+from pitstop.vehicles import load_vehicles
 
 CRV = "2022-honda-cr-v"
 REPO_GOLD = Path(__file__).resolve().parents[2] / "evals" / "gold"
-REAL_DB = load_settings({}).db_path
+SETTINGS = load_settings({})
+REAL_DB = SETTINGS.db_path
 
 HORN = {
     "id": "crv-001",
@@ -109,6 +114,14 @@ def test_repeated_ids_and_questions_are_rejected(tmp_path):
         )
 
 
+def test_a_field_written_twice_is_rejected(tmp_path):
+    path = write(tmp_path, HORN)
+    path.write_text(path.read_text() + "  expected_pages: [12]\n")
+
+    with pytest.raises(GoldError, match="'expected_pages' appears twice"):
+        load_gold(path)
+
+
 def test_unusable_files_are_reported(tmp_path):
     with pytest.raises(GoldError, match="not found"):
         load_gold(tmp_path / "nope.yaml")
@@ -118,6 +131,9 @@ def test_unusable_files_are_reported(tmp_path):
         load_gold(write(tmp_path, "Which fuse is the horn?"))
     broken = tmp_path / "broken.yaml"
     broken.write_text("- id: [")
+    with pytest.raises(GoldError, match="not valid YAML"):
+        load_gold(broken)
+    broken.write_bytes("- id: café".encode("latin-1"))
     with pytest.raises(GoldError, match="not valid YAML"):
         load_gold(broken)
 
@@ -134,6 +150,7 @@ def test_unusable_files_are_reported(tmp_path):
         ("Fuse: 15 A", "5 A", False),
         ("Fuse: 7.5 A", "5 A", False),
         ("Capacity 3.75 qt", "3.7", False),
+        ("Torque: 10.5", "10", False),
         ("Cable-type: TC2111MM", "TC2111", False),
         ("Rated (10 A) here", "(10 A)", True),
     ],
@@ -194,6 +211,12 @@ def test_problems_name_the_question_and_what_is_wrong(store, changes, problem):
     assert check_gold([question(**changes)], store) == [f"crv-001: {problem}"]
 
 
+def test_every_question_is_checked(store):
+    questions = [question(), question(id="crv-002", expected_pages=(594,))]
+
+    assert check_gold(questions, store) == ["crv-002: page 594 has none of its answer_text"]
+
+
 # --- the gold sets in this project ----------------------------------------------------------
 
 
@@ -214,3 +237,26 @@ def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
 def test_the_crv_set_matches_the_real_manual():
     with SqliteStore.open(REAL_DB) as store:
         assert check_gold(load_gold(REPO_GOLD / f"{CRV}.yaml"), store) == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("path", sorted(REPO_GOLD.glob("*.yaml")), ids=lambda p: p.stem)
+def test_expected_pages_are_right_in_the_manual_itself(path):
+    """`check_gold` can be off by a page where a chunk covers two. The manual's pages can't."""
+    [vehicle] = [v for v in load_vehicles(SETTINGS.vehicles_file) if v.vehicle_id == path.stem]
+    manuals = SETTINGS.data_dir / "manuals"
+    if not all((manuals / file).exists() for file in vehicle.manual.files):
+        pytest.skip("the manual isn't on this computer")
+
+    def words(text: str) -> str:  # tables and symbols are written differently in a chunk
+        return " ".join(re.findall(r"\w+", text.casefold()))
+
+    manual = clean_manual(load_manual(vehicle.manual, manuals), vehicle.manual.skip_pages)
+    text = {page.printed_page: words(page.text) for page in manual.pages}
+    wrong = [
+        f"{q.id}: p. {page}"
+        for q in load_gold(path)
+        for page in q.expected_pages
+        if not any(words(phrase) in text[str(page)] for phrase in q.answer_text)
+    ]
+    assert wrong == []

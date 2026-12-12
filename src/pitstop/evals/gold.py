@@ -15,7 +15,9 @@ A search result is right if it's on an expected page and contains one of the `an
 phrases. The page alone isn't enough: one page often covers several topics.
 
 `load_gold` checks the file by itself. `check_gold` then checks it against the stored manual,
-because a question with a mistyped page would count against search forever.
+because a question with a wrong page would count against search forever. The stored manual can't
+show an error of a page or so where a chunk covers two pages; an integration test in
+tests/evals/test_gold.py checks the pages in the manual itself.
 """
 
 from __future__ import annotations
@@ -41,6 +43,18 @@ FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS)
 
 class GoldError(ValueError):
     """A gold set file is missing something or has a wrong value."""
+
+
+class _Loader(yaml.SafeLoader):
+    """Refuses a field written twice in one question. Plain YAML silently keeps the last one."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict:
+        keys = [self.construct_object(key, deep=True) for key, _ in node.value]
+        for key in keys:
+            if keys.count(key) > 1:
+                where = node.start_mark
+                raise yaml.constructor.ConstructorError(None, None, f"{key!r} appears twice", where)
+        return super().construct_mapping(node, deep)
 
 
 @dataclass(frozen=True)
@@ -86,10 +100,10 @@ def contains(text: str, phrase: str) -> bool:
 def load_gold(path: Path) -> list[GoldQuestion]:
     """Read one vehicle's gold set, in file order. Raises GoldError naming what's wrong."""
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
     except FileNotFoundError:
         raise GoldError(f"{path} not found") from None
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
         raise GoldError(f"{path} is not valid YAML: {exc}") from exc
     if not isinstance(data, list) or not data:
         raise GoldError(f"{path} must be a non-empty list of questions")
@@ -111,8 +125,8 @@ def load_gold(path: Path) -> list[GoldQuestion]:
 def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
     """Compare the questions with the stored manual. Returns the problems found, if any.
 
-    Every expected page must hold one of the question's `answer_text` phrases, and every
-    phrase must be on one of its pages.
+    Every expected page must be covered by a chunk that has one of the question's `answer_text`
+    phrases, and every phrase must be in a chunk that covers one of its pages.
     """
     problems = []
     known = {vehicle.vehicle_id for vehicle in store.list_vehicles()}

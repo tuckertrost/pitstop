@@ -39,8 +39,9 @@
   vehicle_id: 2022-honda-cr-v
   type: fact
   question: "How old does my kid have to be to sit up front?"
-  expected_pages: [36, 56, 63, 67, 78]
+  expected_pages: [13, 36, 57, 63, 66, 78]
   answer_text:
+    - "All children 12 and younger should be seated in the rear seat"
     - "Children ages 12 and under should ride"
     - "child age 12 or under to ride in the front"
     - "Children age 12 or under should always ride"
@@ -154,15 +155,17 @@
   key_facts:
     - "Adjust the seat, then press SET"
     - "Hold memory button 1 or 2 within five seconds"
+    - "To bring it back, shift to P, set the parking brake and press that memory button"
 
 - id: crv-014
   vehicle_id: 2022-honda-cr-v
   type: procedure
   question: "How do I get the fog off my windshield?"
-  expected_pages: [20, 234]
+  expected_pages: [19, 234, 235]
   answer_text:
     - "to defrost the windshield"
     - "(windshield defroster) button turns the air conditioning system on"
+    - "After defrosting the windows, switch over to fresh air mode"
   key_facts:
     - "Press the windshield defroster button"
 
@@ -178,13 +181,14 @@
   key_facts:
     - "No, stop somewhere safe away from anything flammable"
     - "Turn the engine off for at least 10 minutes"
-    - "If it flashes again, drive to a dealer at 31 mph or less"
+    - "Have a dealer check it, even if it stops flashing"
+    - "If it flashes again after restarting, drive to the nearest dealer at 31 mph or less"
 
 - id: crv-016
   vehicle_id: 2022-honda-cr-v
   type: warning_light
   question: "I put air in my tires but the tire light won't go off. What now?"
-  expected_pages: [33, 91, 527, 594, 638]
+  expected_pages: [34, 91, 527, 594, 638]
   answer_text:
     - "you have to recalibrate the system"
     - "The system needs to be calibrated"
@@ -192,7 +196,9 @@
     - "Whenever tire pressure is adjusted, you must calibrate the TPMS"
     - "Calibrate the TPMS after the tire pressure is adjusted"
   key_facts:
+    - "Set the pressure in all four tires while they're cold"
     - "Calibrate the tire pressure system (TPMS) after adding air"
+    - "Calibration takes about 30 minutes of driving"
 
 - id: crv-017
   vehicle_id: 2022-honda-cr-v
@@ -211,7 +217,7 @@
   vehicle_id: 2022-honda-cr-v
   type: warning_light
   question: "It's hot out and my dash says camera temperature too high. How do I fix that?"
-  expected_pages: [97, 101, 109, 187, 487]
+  expected_pages: [97, 101, 109, 188, 488]
   answer_text:
     - "cool down the camera"
     - "cool down the interior"
@@ -223,7 +229,7 @@
   vehicle_id: 2022-honda-cr-v
   type: warning_light
   question: "I disconnected the battery and now a bunch of warning lights are on. Is that bad?"
-  expected_pages: [85, 90, 92, 96, 99, 100, 491, 507, 518, 529, 545, 604, 629]
+  expected_pages: [85, 90, 92, 96, 99, 100, 491, 507, 518, 528, 544, 604, 629]
   answer_text:
     - "Drive a short distance at more than 12 mph"
   key_facts:
@@ -235,8 +241,9 @@
   vehicle_id: 2022-honda-cr-v
   type: image
   question: "What's the little green flower on my dash?"
-  expected_pages: [95, 486]
+  expected_pages: [12, 95, 486]
   answer_text:
+    - "Comes on when ECON mode is on"
     - "Comes on when you press the ECON button"
     - "turns the ECON mode on and off"
   key_facts:
@@ -246,9 +253,10 @@
   vehicle_id: 2022-honda-cr-v
   type: image
   question: "A light that looks like a car with squiggly lines under it keeps blinking. What is it?"
-  expected_pages: [90]
+  expected_pages: [90, 517]
   answer_text:
     - "Blinks when VSA® is active"
+    - "You will also see the indicator blink"
   key_facts:
     - "It's the stability control (VSA) light"
     - "Blinking means the system is working to keep the car stable"
@@ -297,10 +305,11 @@
   key_facts:
     - "Two-wheel drive: yes"
     - "All-wheel drive: no, it needs a flatbed"
+    - "Release the parking brake first. If it won't release, the car needs a flatbed"
 
 # The manual doesn't answer these. The right answer says so.
 
-# The only torques it gives are for the oil drain bolt (p. 578) and lug nuts (p. 621).
+# The only torques it gives are for the oil drain bolt (p. 579) and lug nuts (p. 621).
 - id: crv-026
   vehicle_id: 2022-honda-cr-v
   type: unanswerable
