@@ -1,10 +1,14 @@
 """`pitstop-eval`: scores Pitstop on questions whose answers are known.
 
     uv run pitstop-eval --suite retrieval
+    uv run pitstop-eval --suite retrieval --save-baseline
 
 The retrieval suite searches for every question in `evals/gold/` and reports how often the
 right page and passage come back near the top. It needs no language model. Each run is saved
-in `evals/runs/{time}/`. Build the database first with `pitstop-ingest build`.
+in `evals/runs/{time}/`, and compared with the baseline in `evals/baselines/`, if there is one.
+`--save-baseline` makes this run the new baseline.
+
+Build the database first with `pitstop-ingest build`.
 """
 
 from __future__ import annotations
@@ -22,6 +26,13 @@ from pitstop.config import PROJECT_ROOT, ConfigError, Settings, load_settings
 from pitstop.core.embedding import Embedder, FastEmbedder
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.core.store import StoreError
+from pitstop.evals.baseline import (
+    BaselineError,
+    compare,
+    load_baseline,
+    make_baseline,
+    save_baseline,
+)
 from pitstop.evals.gold import GoldError, check_gold, load_gold
 from pitstop.evals.report import format_summary, write_run
 from pitstop.evals.retrieval import DEPTH, METHODS, run_retrieval
@@ -43,6 +54,9 @@ def main(
     parser.add_argument(
         "--vehicles", default="all", help="'all' with questions (default), or comma-separated IDs"
     )
+    parser.add_argument(
+        "--save-baseline", action="store_true", help="compare later runs with this one"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -50,13 +64,17 @@ def main(
         embedder = embedder or FastEmbedder(settings.embed_model, settings.data_dir / "models")
         paths = _gold_files(evals_dir / "gold", args.vehicles)
         questions = [question for path in paths for question in load_gold(path)]
+        baselines = {path.stem: evals_dir / "baselines" / f"{path.stem}.json" for path in paths}
+        earlier = [b for path in baselines.values() if (b := load_baseline(path))]
         with SqliteStore.open(settings.db_path) as store:
             if problems := check_gold(questions, store):
                 raise GoldError("the questions don't match the database:\n" + "\n".join(problems))
             runs = [run_retrieval(store, embedder, questions, method) for method in METHODS]
-    except (ConfigError, GoldError, StoreError) as exc:
+    except (BaselineError, ConfigError, GoldError, StoreError) as exc:
         parser.error(str(exc))
 
+    main_run = runs[0]  # combined: the search the apps use
+    comparisons = [compare(baseline, main_run) for baseline in earlier]
     started = now()
     details = {
         "Run": f"{started:%Y-%m-%d %H:%M:%S}",
@@ -67,9 +85,17 @@ def main(
         "Questions": _fingerprint(*paths),
         "Code": _commit(),
     }
-    summary, _ = write_run(evals_dir / "runs" / f"{started:%Y%m%d-%H%M%S}", runs, details)
-    out.write(format_summary(runs, details))
+    summary, _ = write_run(
+        evals_dir / "runs" / f"{started:%Y%m%d-%H%M%S}", runs, details, comparisons
+    )
+    out.write(format_summary(runs, details, comparisons))
     out.write(f"\nSaved in {summary.parent}\n")
+    for vehicle_id, path in baselines.items():
+        if args.save_baseline:
+            save_baseline(path, make_baseline(vehicle_id, main_run, details))
+            out.write(f"New baseline: {path}\n")
+        elif not path.exists():
+            out.write(f"{vehicle_id} has no baseline yet. Save one with --save-baseline.\n")
     return 0
 
 

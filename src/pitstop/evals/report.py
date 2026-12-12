@@ -15,10 +15,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pitstop.core.models import Chunk
-from pitstop.evals.metrics import mean_reciprocal_rank, recall_at
+from pitstop.evals.baseline import Change, Comparison
+from pitstop.evals.metrics import TOP, mean_reciprocal_rank, recall_at
 from pitstop.evals.retrieval import DEPTH, QuestionResult, RetrievalRun
 
-TOP = 5  # the "5" in recall@5
 TARGET = 0.85  # the spec's goal for recall@5 by page
 SHOWN_FOR_A_MISS = 3
 
@@ -63,8 +63,16 @@ def summarize(run: RetrievalRun) -> Summary:
     )
 
 
-def format_summary(runs: Sequence[RetrievalRun], details: Mapping[str, str]) -> str:
-    """The summary as Markdown. The first run is the one the apps use; others are compared."""
+def format_summary(
+    runs: Sequence[RetrievalRun],
+    details: Mapping[str, str],
+    comparisons: Sequence[Comparison] = (),
+) -> str:
+    """The summary as Markdown.
+
+    The first run is the one the apps use: the scores at the top, the misses and the
+    comparisons with earlier baselines are about it.
+    """
     summaries = [summarize(run) for run in runs]
     main = summaries[0]
     total, to_decline = len(runs[0].results), len(runs[0].results) - main.overall.count
@@ -84,6 +92,7 @@ def format_summary(runs: Sequence[RetrievalRun], details: Mapping[str, str]) -> 
         f"- Time per search: {main.median_seconds * 1000:.0f} ms typical, "
         f"{main.slowest_seconds * 1000:.0f} ms slowest.",
         "",
+        *(line for comparison in comparisons for line in _comparison(comparison, details)),
         "## By type of question",
         "",
         *_table("Type", list(main.by_type.items())),
@@ -103,12 +112,15 @@ def format_summary(runs: Sequence[RetrievalRun], details: Mapping[str, str]) -> 
 
 
 def write_run(
-    folder: Path, runs: Sequence[RetrievalRun], details: Mapping[str, str]
+    folder: Path,
+    runs: Sequence[RetrievalRun],
+    details: Mapping[str, str],
+    comparisons: Sequence[Comparison] = (),
 ) -> tuple[Path, Path]:
     """Write `summary.md` and `results.jsonl` into a new folder. Returns their paths."""
     folder.mkdir(parents=True)
     summary, results = folder / "summary.md", folder / "results.jsonl"
-    summary.write_text(format_summary(runs, details), encoding="utf-8")
+    summary.write_text(format_summary(runs, details, comparisons), encoding="utf-8")
     lines = [json.dumps(row, ensure_ascii=False) for run in runs for row in _rows(run)]
     results.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return summary, results
@@ -151,6 +163,47 @@ def _misses(misses: Sequence[QuestionResult]) -> Iterator[str]:
         for number, result in enumerate(miss.results[:SHOWN_FOR_A_MISS], start=1):
             yield f"- Came back {number}: {_where(result.chunk)}"
         yield ""
+
+
+def _comparison(comparison: Comparison, details: Mapping[str, str]) -> Iterator[str]:
+    baseline, count = comparison.baseline, comparison.count
+    yield f"## Compared with the baseline: {baseline.vehicle_id}"
+    yield ""
+    changed = [name for name, value in baseline.details.items() if details.get(name) != value]
+    differs = ", ".join(name for name in changed if name != "Run").lower() or "nothing"
+    saved = baseline.details.get("Run", "an unknown date")
+    yield f"Baseline from {saved}. Changed since: {differs}."
+    yield ""
+    if count:
+        for name, (before, after) in (
+            ("Right page", comparison.page_recall),
+            ("Right passage", comparison.passage_recall),
+        ):
+            yield (
+                f"- {name} in the top {TOP}: {round(before * count)} -> {round(after * count)} "
+                f"of {count}"
+            )
+        before, after = comparison.passage_mrr
+        yield f"- MRR by passage: {before:.2f} -> {after:.2f}"
+        yield from _changes(f"Dropped out of the top {TOP}", comparison.dropped)
+        yield from _changes(f"Came into the top {TOP}", comparison.gained)
+    if comparison.not_compared:
+        yield f"- Not compared (added, changed or removed): {', '.join(comparison.not_compared)}"
+    yield ""
+
+
+def _changes(title: str, changes: Sequence[Change]) -> Iterator[str]:
+    yield f"- {title}: {len(changes) or 'none'}"
+    for c in changes:
+        yield (
+            f"  - {c.question.id}: {c.question.question} "
+            f"Page: {_short(c.before.page)} -> {_short(c.after.page)}. "
+            f"Passage: {_short(c.before.passage)} -> {_short(c.after.passage)}."
+        )
+
+
+def _short(rank: int | None) -> str:
+    return f">{DEPTH}" if rank is None else str(rank)
 
 
 def _rank(rank: int | None) -> str:

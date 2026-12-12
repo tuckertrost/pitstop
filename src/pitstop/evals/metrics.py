@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pitstop.core.models import ScoredChunk
 from pitstop.evals.gold import GoldQuestion
 
+TOP = 5  # the "5" in recall@5
+
 
 @dataclass(frozen=True)
 class Hit:

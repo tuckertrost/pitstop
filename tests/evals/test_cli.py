@@ -69,6 +69,40 @@ def test_prints_and_saves_the_scores(settings, evals_dir, args):
     assert len((folder / "results.jsonl").read_text().splitlines()) == 2 * 3
 
 
+def test_the_first_baseline_is_saved_only_when_asked(settings, evals_dir):
+    baseline = evals_dir / "baselines" / f"{CRV}.json"
+
+    assert f"{CRV} has no baseline yet. Save one with --save-baseline." in run(settings, evals_dir)
+    assert not baseline.exists()
+
+    shutil.rmtree(evals_dir / "runs")
+    text = run(settings, evals_dir, "--save-baseline")
+    assert f"New baseline: {baseline}" in text
+    assert "Compared with the baseline" not in text
+    assert baseline.exists()
+
+
+def test_later_runs_are_compared_with_the_baseline(settings, evals_dir):
+    run(settings, evals_dir, "--save-baseline")
+    baseline = evals_dir / "baselines" / f"{CRV}.json"
+    saved = baseline.read_text()
+    shutil.rmtree(evals_dir / "runs")
+
+    text = run(settings, evals_dir)
+
+    assert f"## Compared with the baseline: {CRV}" in text
+    assert "Changed since: nothing." in text
+    assert "- Dropped out of the top 5: none" in text
+    assert baseline.read_text() == saved
+
+
+def test_a_damaged_baseline_stops_the_run(settings, evals_dir, capsys):
+    (evals_dir / "baselines").mkdir()
+    (evals_dir / "baselines" / f"{CRV}.json").write_text("{}")
+
+    assert "isn't a usable baseline" in fails(settings, evals_dir, capsys)
+
+
 def fails(settings, evals_dir, capsys, *args) -> str:
     with pytest.raises(SystemExit) as exit_info:
         run(settings, evals_dir, *args)
