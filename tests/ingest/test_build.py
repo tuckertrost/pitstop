@@ -1,7 +1,15 @@
+import pytest
+from fakes import FakeEmbedder
+
+from pitstop.config import PROJECT_ROOT
 from pitstop.core.models import Document
-from pitstop.ingest.build import final_chunks
+from pitstop.core.sqlite_store import SqliteStore
+from pitstop.ingest.build import final_chunks, store_manual
 from pitstop.ingest.chunking import DraftChunk
-from pitstop.ingest.pages import Page
+from pitstop.ingest.loaders import ManualLoadError
+from pitstop.ingest.normalize import clean_manual
+from pitstop.ingest.pages import Manual, Page
+from pitstop.vehicles import load_vehicles
 
 
 def draft(start: int, end: int, printed: tuple[str | None, str | None]) -> DraftChunk:
@@ -30,3 +38,14 @@ def test_chunks_get_ids_printed_pages_and_where_they_start():
     ]
     assert later.heading_path == "Driving > Tires"
     assert later.vehicle_id == "2022-x"
+
+
+def test_a_manual_with_no_text_is_refused(tmp_path):
+    """It must not replace a good manual with nothing."""
+    [vehicle] = [v for v in load_vehicles(PROJECT_ROOT / "vehicles.yaml") if v.year == 2022]
+    embedder = FakeEmbedder()
+    store = SqliteStore.build(tmp_path / "pitstop.db", embedder.info)
+    cleaning = clean_manual(Manual((), ()))
+
+    with store, pytest.raises(ManualLoadError, match="nothing was stored"):
+        store_manual(vehicle, cleaning, [], store, embedder)

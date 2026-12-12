@@ -9,6 +9,7 @@ from pitstop.core.embedding import Embedder
 from pitstop.core.models import Chunk, Document, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.ingest.chunking import DraftChunk
+from pitstop.ingest.loaders import ManualLoadError
 from pitstop.ingest.normalize import CleaningResult
 from pitstop.ingest.pages import Page
 from pitstop.vehicles import VehicleConfig
@@ -21,7 +22,15 @@ def store_manual(
     store: SqliteStore,
     embedder: Embedder,
 ) -> None:
-    """Embed a manual's chunks and store them, replacing what was stored for the vehicle."""
+    """Embed a manual's chunks and store them, replacing what was stored for the vehicle.
+
+    A manual with no chunks is refused, so a bad file can't wipe out a good one.
+    """
+    if not drafts:
+        raise ManualLoadError(
+            f"no text was found in the manual for {vehicle.vehicle_id}, so nothing was stored; "
+            "run `pitstop-ingest clean` to see why its pages were skipped"
+        )
     document = Document(
         document_id=f"{vehicle.vehicle_id}/owners-manual",
         vehicle_id=vehicle.vehicle_id,

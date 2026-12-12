@@ -164,7 +164,18 @@ def test_a_question_embedded_with_the_wrong_size_is_refused(store):
 
 @pytest.mark.parametrize(
     "question",
-    ['what does "VSA" mean?', "NOT AND OR", "0W-20", "text:tire*", "(", "^tire", "a'b", "", "?!"],
+    [
+        'what does "VSA" mean?',
+        "NOT AND OR",
+        "0W-20",
+        "text:tire*",
+        "(",
+        "^tire",
+        "a'b",
+        "",
+        "?!",
+        "oil\x00type",
+    ],
 )
 def test_any_text_is_a_safe_keyword_search(store, question):
     add(store, chunk(1, "tire"))
@@ -175,6 +186,7 @@ def test_any_text_is_a_safe_keyword_search(store, question):
 def test_fts_query_quotes_each_word():
     assert fts_query('Is "0W-20" ok ?') == '"Is" OR "0W-20" OR "ok"'
     assert fts_query(" ?! ") == ""
+    assert fts_query("oil\x00type") == '"oil" OR "type"'
 
 
 # --- opening files --------------------------------------------------------------------------

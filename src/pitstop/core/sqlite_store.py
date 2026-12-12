@@ -281,9 +281,11 @@ def fts_query(text: str) -> str:
 
     FTS5 has its own query language, where "-", ":", "*" or a word such as NOT would cause an
     error or change the meaning. Quoting each word makes it plain text. A word such as "0W-20"
-    stays together, so its parts must be found side by side.
+    stays together, so its parts must be found side by side. Control characters count as
+    spaces: SQLite takes a NUL as the end of the query.
     """
-    words = (word.replace('"', "") for word in text.split())
+    plain = "".join(char if char.isprintable() else " " for char in text)
+    words = (word.replace('"', "") for word in plain.split())
     return " OR ".join(f'"{word}"' for word in words if any(char.isalnum() for char in word))
 
 
