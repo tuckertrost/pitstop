@@ -13,7 +13,7 @@ import pymupdf
 
 from pitstop.ingest.loaders import ManualLoadError
 from pitstop.ingest.page_numbers import assign_printed_pages, number_candidates
-from pitstop.ingest.pages import BBox, ImageBlock, Line, Page, Span, TextBlock
+from pitstop.ingest.pages import BBox, Bookmark, ImageBlock, Line, Manual, Page, Span, TextBlock
 from pitstop.vehicles import ManualConfig
 
 # Text, ligatures and whitespace as the PDF has them, without image bytes (images are
@@ -21,7 +21,7 @@ from pitstop.vehicles import ManualConfig
 TEXT_FLAGS = pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES
 
 
-def load(manual: ManualConfig, manuals_dir: Path) -> list[Page]:
+def load(manual: ManualConfig, manuals_dir: Path) -> Manual:
     """Load a `pdf_single` manual: exactly one file, under `manuals_dir`."""
     if len(manual.files) != 1:
         raise ManualLoadError(
@@ -29,7 +29,10 @@ def load(manual: ManualConfig, manuals_dir: Path) -> list[Page]:
             "use pdf_multi for a manual split into several PDFs"
         )
     [name] = manual.files
-    return read_pdf(manuals_dir / name, source_file=name)
+    path = manuals_dir / name
+    return Manual(
+        pages=tuple(read_pdf(path, source_file=name)), bookmarks=tuple(read_bookmarks(path))
+    )
 
 
 def read_pdf(path: Path, *, source_file: str, first_position: int = 1) -> list[Page]:
@@ -98,11 +101,16 @@ def _bbox(values) -> BBox:
     return (x0, y0, x1, y1)
 
 
-def read_bookmarks(path: Path) -> list[tuple[int, str, int]]:
-    """The PDF's bookmarks as (level, title, page counted from 1), skipping broken ones."""
+def read_bookmarks(path: Path, *, first_position: int = 1) -> list[Bookmark]:
+    """The PDF's bookmarks, pointing at pages numbered from `first_position`.
+
+    Bookmarks that point nowhere are skipped.
+    """
     with _open_pdf(path) as doc:
         toc = doc.get_toc(simple=True)
-    return [(level, title, page) for level, title, page in toc if page >= 1]
+    return [
+        Bookmark(level, title, first_position + page - 1) for level, title, page in toc if page >= 1
+    ]
 
 
 def _open_pdf(path: Path) -> pymupdf.Document:

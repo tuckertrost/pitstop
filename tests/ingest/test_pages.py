@@ -1,4 +1,4 @@
-from pitstop.ingest.pages import Line, Page, Span, TextBlock
+from pitstop.ingest.pages import Line, Page, Span, TextBlock, page_ranges
 
 
 def line(*spans: Span, vertical: bool = False) -> Line:
@@ -51,3 +51,8 @@ def test_page_text_joins_blocks():
     page = Page(1, "m.pdf", 0, None, 100, 100, blocks, ())
 
     assert page.text == "A\nB"
+
+
+def test_page_ranges():
+    assert page_ranges([7, 1, 2, 3, 9, 10]) == "1-3, 7, 9-10"
+    assert page_ranges([]) == ""

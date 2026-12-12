@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pitstop.ingest.pages import Page
+from pitstop.ingest.pages import Manual
 from pitstop.vehicles import ManualConfig
 
 
@@ -16,7 +16,7 @@ class ManualLoadError(Exception):
     """A manual is missing, unreadable, or doesn't match its vehicles.yaml entry."""
 
 
-def load_manual(manual: ManualConfig, manuals_dir: Path) -> list[Page]:
+def load_manual(manual: ManualConfig, manuals_dir: Path) -> Manual:
     """Read a vehicle's manual with the loader its format names."""
     if manual.format == "pdf_single":
         from pitstop.ingest.loaders import pdf_single

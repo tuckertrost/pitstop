@@ -11,6 +11,7 @@ Positions are PDF points (1/72 inch) measured from the page's top-left corner, a
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 BBox = tuple[float, float, float, float]
@@ -95,7 +96,47 @@ class Page:
     height: float
     text_blocks: tuple[TextBlock, ...]
     image_blocks: tuple[ImageBlock, ...]
+    # Running headers, footers and side tabs that cleaning took out of `text_blocks`. Kept
+    # because a breadcrumb header can name the page's section.
+    margin_lines: tuple[Line, ...] = ()
 
     @property
     def text(self) -> str:
         return "\n".join(block.text for block in self.text_blocks)
+
+
+@dataclass(frozen=True)
+class Bookmark:
+    """An entry of the manual's own table of contents (PDF bookmarks)."""
+
+    level: int  # 1 for a chapter, 2 for a section inside it, ...
+    title: str
+    position: int  # the page it opens, as a Page.position
+
+
+@dataclass(frozen=True)
+class Manual:
+    """What a loader returns: the pages in reading order and the manual's bookmarks."""
+
+    pages: tuple[Page, ...]
+    bookmarks: tuple[Bookmark, ...] = ()
+
+
+def page_ranges(positions: Iterable[int]) -> str:
+    """Compress page numbers into ranges: [1, 2, 3, 7] -> '1-3, 7'."""
+    parts: list[str] = []
+    start = previous = None
+    for position in sorted(set(positions)):
+        if previous is not None and position == previous + 1:
+            previous = position
+            continue
+        if start is not None:
+            parts.append(_range(start, previous))
+        start = previous = position
+    if start is not None:
+        parts.append(_range(start, previous))
+    return ", ".join(parts)
+
+
+def _range(start: int, end: int | None) -> str:
+    return str(start) if start == end else f"{start}-{end}"

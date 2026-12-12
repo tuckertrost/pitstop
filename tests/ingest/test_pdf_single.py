@@ -3,6 +3,7 @@ from pdf_builder import Image, Text, manual_page
 
 from pitstop.ingest.loaders import ManualLoadError, load_manual
 from pitstop.ingest.loaders.pdf_single import read_bookmarks, read_pdf
+from pitstop.ingest.pages import Bookmark
 from pitstop.vehicles import ManualConfig
 
 
@@ -68,7 +69,11 @@ def test_images_are_listed_without_their_data(three_pages):
 
 
 def test_bookmarks_are_read(three_pages):
-    assert read_bookmarks(three_pages) == [(1, "Driving", 2)]
+    assert read_bookmarks(three_pages) == [Bookmark(1, "Driving", 2)]
+
+
+def test_bookmarks_follow_the_first_position(three_pages):
+    assert read_bookmarks(three_pages, first_position=101) == [Bookmark(1, "Driving", 102)]
 
 
 def test_missing_file_is_a_load_error(tmp_path):
@@ -98,10 +103,11 @@ def test_load_manual_reads_the_file_under_the_manuals_folder(tmp_path, make_pdf)
     make_pdf([manual_page(1), manual_page(2)], name="honda-2022-cr-v/owners-manual.pdf")
     manual = ManualConfig(format="pdf_single", files=("honda-2022-cr-v/owners-manual.pdf",))
 
-    pages = load_manual(manual, tmp_path)
+    loaded = load_manual(manual, tmp_path)
 
-    assert len(pages) == 2
-    assert pages[0].source_file == "honda-2022-cr-v/owners-manual.pdf"
+    assert len(loaded.pages) == 2
+    assert loaded.pages[0].source_file == "honda-2022-cr-v/owners-manual.pdf"
+    assert loaded.bookmarks == ()
 
 
 def test_pdf_single_needs_exactly_one_file(tmp_path):

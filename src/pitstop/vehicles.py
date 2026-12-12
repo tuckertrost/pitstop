@@ -8,7 +8,7 @@ Problems in the file are reported with the entry and field, so they're easy to f
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -42,6 +42,10 @@ class ManualConfig:
     format: str  # one of MANUAL_FORMATS
     files: tuple[str, ...]  # paths under data/manuals/, in reading order
     source_url: str | None = None  # where the manual was downloaded from
+    # Pages to drop by hand, as (file, PDF page counted from 1), for cases the cleaning
+    # rules miss. Written in vehicles.yaml as "file:page", or just the page number when
+    # the manual is one file.
+    skip_pages: tuple[tuple[str, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,18 @@ def load_vehicles(path: Path) -> list[VehicleConfig]:
             raise VehicleConfigError(f"vehicle_id {vehicle.vehicle_id!r} appears more than once")
         seen.add(vehicle.vehicle_id)
     return vehicles
+
+
+def select_vehicles(vehicles: Sequence[VehicleConfig], spec: str) -> list[VehicleConfig]:
+    """'all', or a comma-separated list of vehicle IDs. Raises KeyError for an unknown ID."""
+    if spec.strip() == "all":
+        return list(vehicles)
+    by_id = {v.vehicle_id: v for v in vehicles}
+    wanted = [part.strip() for part in spec.split(",") if part.strip()]
+    unknown = [vid for vid in wanted if vid not in by_id]
+    if unknown or not wanted:
+        raise KeyError(", ".join(unknown) or spec)
+    return [by_id[vid] for vid in wanted]
 
 
 def _parse_vehicle(entry: object, index: int) -> VehicleConfig:
@@ -143,7 +159,32 @@ def _parse_manual(value: object, where: str) -> ManualConfig:
     source_url = manual.get("source_url")
     if source_url is not None and not isinstance(source_url, str):
         raise VehicleConfigError(f"{where}: 'manual.source_url' must be a URL")
-    return ManualConfig(format=format_, files=tuple(files), source_url=source_url)
+    return ManualConfig(
+        format=format_,
+        files=tuple(files),
+        source_url=source_url,
+        skip_pages=_parse_skip_pages(manual.get("skip_pages", []), files, where),
+    )
+
+
+def _parse_skip_pages(value: object, files: list[str], where: str) -> tuple[tuple[str, int], ...]:
+    if not isinstance(value, list):
+        raise VehicleConfigError(f"{where}: 'manual.skip_pages' must be a list")
+    pages = []
+    for item in value:
+        file, _, page = str(item).rpartition(":")
+        if not file and len(files) == 1:
+            file = files[0]
+        if file not in files or not page.isdigit() or int(page) < 1:
+            one_file = (
+                " (or just the page number, for a one-file manual)" if len(files) == 1 else ""
+            )
+            raise VehicleConfigError(
+                f"{where}: 'manual.skip_pages' entry {item!r} must be 'file:page', with a file "
+                f"from 'manual.files' and its PDF page counted from 1{one_file}"
+            )
+        pages.append((file, int(page)))
+    return tuple(pages)
 
 
 def _mapping(value: object, where: str) -> Mapping[str, Any]:

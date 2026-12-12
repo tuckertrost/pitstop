@@ -118,3 +118,36 @@ def test_the_repo_manual_has_its_source_url():
     ]
 
     assert crv.manual.source_url.startswith("https://content.services.honda.com/")
+
+
+def test_skip_pages_default_to_none(tmp_path):
+    [crv] = load_vehicles(write(tmp_path, VALID))
+
+    assert crv.manual.skip_pages == ()
+
+
+def test_skip_pages_take_a_page_number_for_a_one_file_manual(tmp_path):
+    text = VALID + "    skip_pages: [12, 'honda-2022-cr-v/owners-manual.pdf:40']\n"
+
+    [crv] = load_vehicles(write(tmp_path, text))
+
+    file = "honda-2022-cr-v/owners-manual.pdf"
+    assert crv.manual.skip_pages == ((file, 12), (file, 40))
+
+
+@pytest.mark.parametrize("bad", ["0", "other.pdf:3", "x", "'honda-2022-cr-v/owners-manual.pdf:'"])
+def test_bad_skip_pages_are_reported(tmp_path, bad):
+    text = VALID + f"    skip_pages: [{bad}]\n"
+
+    with pytest.raises(VehicleConfigError, match="'manual.skip_pages' entry"):
+        load_vehicles(write(tmp_path, text))
+
+
+def test_a_bare_page_number_needs_a_one_file_manual(tmp_path):
+    text = (
+        VALID.replace("files: [honda-2022-cr-v/owners-manual.pdf]", "files: [a.pdf, b.pdf]")
+        + "    skip_pages: [12]\n"
+    )
+
+    with pytest.raises(VehicleConfigError, match="'manual.skip_pages' entry 12"):
+        load_vehicles(write(tmp_path, text))

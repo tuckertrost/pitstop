@@ -10,25 +10,22 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from pitstop.ingest.layout import is_pointer_page, looks_non_english, margin_of
+from pitstop.ingest.layout import (
+    contents_and_index,
+    is_pointer_page,
+    looks_non_english,
+    margin_of,
+)
 from pitstop.ingest.loaders.pdf_single import read_bookmarks, read_pdf
-from pitstop.ingest.pages import Page
+from pitstop.ingest.pages import Bookmark, Page, page_ranges
 
-SKIP_TITLE = re.compile(r"^\s*(table of )?contents\s*$|^\s*index\s*$", re.IGNORECASE)
 MIN_REPEATS = 3  # margin text on fewer pages than this isn't a running header or footer
 SHOWN_REPEATS = 15
 SHOWN_SIZES = 8
-
-
-@dataclass(frozen=True)
-class Bookmark:
-    level: int  # 1 for a chapter, 2 for a section inside it, ...
-    title: str
-    position: int  # the page it opens, counted from 1
 
 
 @dataclass(frozen=True)
@@ -86,9 +83,7 @@ class InspectReport:
 def inspect_pdf(path: Path) -> InspectReport:
     """Read a manual PDF and measure it. Raises ManualLoadError if it can't be read."""
     pages = read_pdf(path, source_file=path.name)
-    bookmarks = tuple(
-        Bookmark(level, title, position) for level, title, position in read_bookmarks(path)
-    )
+    bookmarks = read_bookmarks(path)
     return build_report(path, pages, bookmarks)
 
 
@@ -108,7 +103,7 @@ def build_report(path: Path, pages: Sequence[Page], bookmarks: Sequence[Bookmark
         font_sizes=_font_sizes(pages),
         margin_repeats=repeats,
         margin_styles=styles,
-        skip_sections=_skip_sections(bookmarks, len(pages)),
+        skip_sections=contents_and_index(bookmarks, len(pages)),
         pointer_pages=tuple(p.position for p in pages if is_pointer_page(p)),
     )
 
@@ -179,20 +174,6 @@ def _margin_text(
         tuple(r for r in repeats if r.pages >= MIN_REPEATS)[:SHOWN_REPEATS],
         tuple(s for s in styles if s.pages >= MIN_REPEATS),
     )
-
-
-def _skip_sections(
-    bookmarks: Sequence[Bookmark], page_count: int
-) -> tuple[tuple[str, int, int], ...]:
-    """Bookmarked contents and index sections, as (title, first page, last page)."""
-    sections = []
-    for index, mark in enumerate(bookmarks):
-        if not SKIP_TITLE.match(mark.title):
-            continue
-        following = [b.position for b in bookmarks[index + 1 :] if b.level <= mark.level]
-        last = (following[0] - 1) if following else page_count
-        sections.append((mark.title.strip(), mark.position, max(mark.position, last)))
-    return tuple(sections)
 
 
 def format_report(report: InspectReport) -> str:
@@ -267,26 +248,6 @@ def format_report(report: InspectReport) -> str:
     else:
         out.append("  no pages are mostly references to other pages")
     return "\n".join(out) + "\n"
-
-
-def page_ranges(positions: Iterable[int]) -> str:
-    """Compress page numbers into ranges: [1, 2, 3, 7] -> '1-3, 7'."""
-    parts: list[str] = []
-    start = previous = None
-    for position in sorted(set(positions)):
-        if previous is not None and position == previous + 1:
-            previous = position
-            continue
-        if start is not None:
-            parts.append(_range(start, previous))
-        start = previous = position
-    if start is not None:
-        parts.append(_range(start, previous))
-    return ", ".join(parts)
-
-
-def _range(start: int, end: int | None) -> str:
-    return str(start) if start == end else f"{start}-{end}"
 
 
 def _short(text: str, width: int = 60) -> str:

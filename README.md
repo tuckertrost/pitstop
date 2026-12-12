@@ -50,6 +50,13 @@ index pages:
 uv run pitstop-ingest inspect data/manuals/honda-2022-cr-v/owners-manual.pdf
 ```
 
+To load and clean a vehicle's manual and write the cleaning report to
+`data/reports/{vehicle_id}-cleaning.md` (pages skipped and why, headers and footers removed):
+
+```bash
+uv run pitstop-ingest clean --vehicles 2022-honda-cr-v
+```
+
 Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
 PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).
 

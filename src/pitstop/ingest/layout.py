@@ -7,8 +7,9 @@ in the page margin, is it a pointer to another page, does this text look English
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
-from pitstop.ingest.pages import Line, Page
+from pitstop.ingest.pages import Bookmark, Line, Page
 
 # A line that only points elsewhere: an index entry with dot leaders ("Battery ..... 603"),
 # or a contents entry ending in a page reference ("Child Safety P. 66", "Gauges (P118)").
@@ -19,6 +20,9 @@ POINTER_LINE = re.compile(
 )
 MIN_POINTER_SHARE = 0.4  # a page whose lines are mostly pointers is a contents or index page
 MIN_POINTER_LINES = 5
+
+# Bookmark titles of sections that only point to other pages.
+CONTENTS_OR_INDEX = re.compile(r"^\s*(table of )?contents\s*$|^\s*index\s*$", re.IGNORECASE)
 
 # Margins, as shares of the page size, where running headers, footers, page numbers and
 # chapter tabs sit.
@@ -74,3 +78,20 @@ def looks_non_english(text: str) -> bool:
     english = sum(1 for word in words if word in ENGLISH)
     other = sum(1 for word in words if word in OTHER)
     return other >= MIN_OTHER_WORDS and other > english
+
+
+def contents_and_index(
+    bookmarks: Sequence[Bookmark], page_count: int
+) -> tuple[tuple[str, int, int], ...]:
+    """Bookmarked contents and index sections, as (title, first page, last page).
+
+    A section runs until the next bookmark at the same or a higher level.
+    """
+    sections = []
+    for index, mark in enumerate(bookmarks):
+        if not CONTENTS_OR_INDEX.match(mark.title):
+            continue
+        following = [b.position for b in bookmarks[index + 1 :] if b.level <= mark.level]
+        last = (following[0] - 1) if following else page_count
+        sections.append((mark.title.strip(), mark.position, max(mark.position, last)))
+    return tuple(sections)

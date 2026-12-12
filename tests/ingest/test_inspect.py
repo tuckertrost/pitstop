@@ -2,15 +2,8 @@ from pathlib import Path
 
 from pdf_builder import Text, manual_page
 
-from pitstop.ingest.inspect import (
-    Bookmark,
-    PrintedRun,
-    build_report,
-    format_report,
-    inspect_pdf,
-    page_ranges,
-)
-from pitstop.ingest.pages import Page
+from pitstop.ingest.inspect import PrintedRun, build_report, format_report, inspect_pdf
+from pitstop.ingest.pages import Bookmark, Page
 
 FRENCH = (
     "Vérifiez la pression des pneus une fois par mois. Utilisez un manomètre lorsque les "
@@ -115,8 +108,3 @@ def test_a_manual_with_no_text_is_reported_as_scanned():
     assert "NONE" in text and "OCR" in text
     assert "Bookmarks: none" in text
     assert "no 'Contents' or 'Index' bookmark" in text
-
-
-def test_page_ranges():
-    assert page_ranges([7, 1, 2, 3, 9, 10]) == "1-3, 7, 9-10"
-    assert page_ranges([]) == ""
