@@ -1,0 +1,190 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from pitstop.core.models import Chunk
+from pitstop.evals.gold import GoldError, GoldQuestion, check_gold, contains, load_gold
+
+CRV = "2022-honda-cr-v"
+
+HORN = {
+    "id": "crv-001",
+    "vehicle_id": CRV,
+    "type": "fact",
+    "question": "Which fuse is the horn?",
+    "expected_pages": [640],
+    "answer_text": ["Horn | 10 A"],
+    "key_facts": ["Fuse 24 in the engine compartment box"],
+}
+TORQUE = {
+    "id": "crv-002",
+    "vehicle_id": CRV,
+    "type": "unanswerable",
+    "question": "What's the head bolt torque?",
+}
+
+
+def write(tmp_path, *entries, name: str = f"{CRV}.yaml") -> Path:
+    path = tmp_path / name
+    path.write_text(yaml.safe_dump(list(entries)))
+    return path
+
+
+def without(entry: dict, key: str) -> dict:
+    return {k: v for k, v in entry.items() if k != key}
+
+
+def question(**changes) -> GoldQuestion:
+    values = dict(
+        id="crv-001",
+        vehicle_id=CRV,
+        type="fact",
+        question="Which fuse is the horn?",
+        expected_pages=(640,),
+        answer_text=("Horn | 10 A",),
+        key_facts=("Fuse 24",),
+    )
+    return GoldQuestion(**(values | changes))
+
+
+def chunk(text: str, start: int | None, end: int | None = None) -> Chunk:
+    return Chunk("c", CRV, "d", "Fuses", start, end, "m.pdf", 1, "text", text, 5)
+
+
+# --- reading the file -----------------------------------------------------------------------
+
+
+def test_a_valid_file_loads_in_order(tmp_path):
+    horn, torque = load_gold(write(tmp_path, HORN, TORQUE))
+
+    assert horn == question(key_facts=("Fuse 24 in the engine compartment box",))
+    assert not horn.must_decline
+    assert torque.must_decline
+    assert torque.expected_pages == torque.answer_text == torque.key_facts == ()
+
+
+@pytest.mark.parametrize("key", list(HORN))
+def test_a_missing_field_is_named(tmp_path, key):
+    with pytest.raises(GoldError, match=f"entry 1.*'{key}'"):
+        load_gold(write(tmp_path, without(HORN, key)))
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"type": "trivia"}, "'type' must be one of: fact"),
+        ({"vehicle_id": "2021-toyota-rav4"}, "must match the file name"),
+        ({"expected_pages": 640}, "list of page numbers"),
+        ({"expected_pages": ["640"]}, "list of page numbers"),
+        ({"expected_pages": [0]}, "list of page numbers"),
+        ({"expected_pages": [True]}, "list of page numbers"),
+        ({"answer_text": "Horn"}, "'answer_text' must be a list of texts"),
+        ({"answer_text": [35]}, "put quotes around numbers"),
+        ({"answer_text": [" "]}, "'answer_text' must be a list of texts"),
+        ({"expected_page": [640]}, "unknown field 'expected_page'"),
+    ],
+)
+def test_wrong_values_name_the_question(tmp_path, changes, message):
+    with pytest.raises(GoldError, match=rf"entry 1 \(crv-001\).*{message}"):
+        load_gold(write(tmp_path, HORN | changes))
+
+
+@pytest.mark.parametrize("key", ["expected_pages", "answer_text", "key_facts"])
+def test_a_question_to_decline_has_no_answer(tmp_path, key):
+    with pytest.raises(GoldError, match=f"'unanswerable' question can't have '{key}'"):
+        load_gold(write(tmp_path, TORQUE | {key: HORN[key]}))
+
+
+def test_repeated_ids_and_questions_are_rejected(tmp_path):
+    with pytest.raises(GoldError, match="id 'crv-001' appears more than once"):
+        load_gold(write(tmp_path, HORN, TORQUE | {"id": "crv-001"}))
+    with pytest.raises(GoldError, match="question .* appears more than once"):
+        load_gold(
+            write(tmp_path, HORN, HORN | {"id": "crv-003", "question": "which FUSE is the horn?"})
+        )
+
+
+def test_unusable_files_are_reported(tmp_path):
+    with pytest.raises(GoldError, match="not found"):
+        load_gold(tmp_path / "nope.yaml")
+    with pytest.raises(GoldError, match="non-empty list"):
+        load_gold(write(tmp_path))
+    with pytest.raises(GoldError, match="entry 1 must be a mapping"):
+        load_gold(write(tmp_path, "Which fuse is the horn?"))
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("- id: [")
+    with pytest.raises(GoldError, match="not valid YAML"):
+        load_gold(broken)
+
+
+# --- what counts as right -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "phrase", "found"),
+    [
+        ("24 | Horn | 10 A", "horn | 10 a", True),
+        ("Press and hold\nthe button", "hold the button", True),
+        ("Fuse: 5 A.", "5 A", True),
+        ("Fuse: 15 A", "5 A", False),
+        ("Fuse: 7.5 A", "5 A", False),
+        ("Capacity 3.75 qt", "3.7", False),
+        ("Cable-type: TC2111MM", "TC2111", False),
+        ("Rated (10 A) here", "(10 A)", True),
+    ],
+)
+def test_contains_matches_whole_words_and_numbers(text, phrase, found):
+    assert contains(text, phrase) is found
+
+
+def test_the_right_page_without_the_answer_is_only_half_right():
+    other_fuse = chunk("25 | Fog lights | 15 A", 640)
+
+    assert question().on_expected_page(other_fuse)
+    assert not question().is_answered_by(other_fuse)
+
+
+def test_the_answer_text_on_another_page_is_wrong():
+    assert not question().is_answered_by(chunk("Horn | 10 A", 200))
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [(640, 640, True), (640, None, True), (638, 641, True), (641, 642, False), (None, None, False)],
+)
+def test_a_chunk_counts_for_every_page_it_covers(start, end, expected):
+    assert question().is_answered_by(chunk("Horn | 10 A", start, end)) is expected
+
+
+# --- checking against the stored manual -----------------------------------------------------
+
+
+def test_questions_that_match_the_manual_have_no_problems(store):
+    torque = question(
+        id="crv-002", type="unanswerable", expected_pages=(), answer_text=(), key_facts=()
+    )
+
+    assert check_gold([question(), torque], store) == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        ({"vehicle_id": "1999-nope"}, "1999-nope isn't in the database"),
+        ({"expected_pages": (640, 999)}, "page 999 has no searchable text"),
+        ({"expected_pages": (640, 594)}, "page 594 has none of its answer_text"),
+        (
+            {"answer_text": ("Horn | 10 A", "Horn | 20 A")},
+            "'Horn | 20 A' isn't on any of its pages",
+        ),
+        ({"expected_pages": (594,)}, "page 594 has none of its answer_text"),
+        # Page 10 and this text are in the database, but in another car's manual.
+        (
+            {"expected_pages": (640, 10)},
+            "page 10 has no searchable text",
+        ),
+    ],
+)
+def test_problems_name_the_question_and_what_is_wrong(store, changes, problem):
+    assert check_gold([question(**changes)], store) == [f"crv-001: {problem}"]

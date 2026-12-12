@@ -159,6 +159,17 @@ class SqliteStore:
             raise KeyError(chunk_id)
         return Chunk(*row)
 
+    def chunks_on_page(self, vehicle_id: str, page: int) -> list[Chunk]:
+        rows = self._db.execute(
+            f"""
+            SELECT {CHUNK_COLUMNS} FROM chunks
+            WHERE vehicle_id = ? AND ? BETWEEN page_start AND COALESCE(page_end, page_start)
+            ORDER BY chunk_id
+            """,
+            (vehicle_id, page),
+        )
+        return [Chunk(*row) for row in rows]
+
     def vector_search(
         self, vehicle_id: str, embedding: Sequence[float], k: int
     ) -> list[ScoredChunk]:

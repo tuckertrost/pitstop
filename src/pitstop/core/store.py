@@ -34,6 +34,10 @@ class Store(Protocol):
         """Raises KeyError for an unknown ID."""
         ...
 
+    def chunks_on_page(self, vehicle_id: str, page: int) -> list[Chunk]:
+        """The chunks that cover a printed page, in reading order. Empty if there are none."""
+        ...
+
     def vector_search(
         self, vehicle_id: str, embedding: Sequence[float], k: int
     ) -> list[ScoredChunk]:
