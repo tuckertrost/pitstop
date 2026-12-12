@@ -12,6 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
+pitstop-eval = "pitstop.evals.cli:main"
 pitstop-fetch = "pitstop.sources.cli:main"
 pitstop-ingest = "pitstop.ingest.cli:main"
 pitstop-search = "pitstop.core.cli:main"

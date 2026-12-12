@@ -87,6 +87,27 @@ If the cleaning report lists unrecognised symbols, look them up on the page and 
 Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
 PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).
 
+## Testing search
+
+`evals/gold/` holds questions with known answers for each vehicle. Once the database is built,
+this searches for every question and reports how often the right page and passage come back in
+the top five. It takes a few seconds:
+
+```bash
+uv run pitstop-eval --suite retrieval
+```
+
+It also compares the scores with the saved baseline in `evals/baselines/`, and names every
+question that dropped out of the top five or came into it. Each run is saved in `evals/runs/`,
+which isn't in Git. To accept a change to search, make its scores the new baseline and commit
+the file:
+
+```bash
+uv run pitstop-eval --suite retrieval --save-baseline
+```
+
+Don't tune search to fit these exact questions, or the scores stop meaning anything.
+
 ## Settings
 
 Commands that need settings read them from environment variables. To load `.env`:

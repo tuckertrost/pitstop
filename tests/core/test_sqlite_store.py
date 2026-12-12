@@ -84,6 +84,23 @@ def test_unknown_ids(store):
         store.get_chunk("nope")
 
 
+def test_chunks_on_a_page_include_those_that_run_onto_it(store):
+    add(
+        store,
+        chunk(1, "Runs over two pages.", page_start=10, page_end=11),
+        chunk(2, "Starts here.", page_start=11, page_end=None),
+        chunk(3, "Later.", page_start=12, page_end=12),
+        chunk(4, "No printed page.", page_start=None, page_end=None),
+    )
+    add(store, chunk(5, "Another car.", RAV4, page_start=11), vehicle_id=RAV4)
+
+    assert [c.text for c in store.chunks_on_page(CRV, 11)] == [
+        "Runs over two pages.",
+        "Starts here.",
+    ]
+    assert store.chunks_on_page(CRV, 99) == []
+
+
 def test_storing_a_vehicle_again_replaces_only_that_vehicle(path, store):
     add(store, chunk(1, "Old tire text."), chunk(2, "Old fuse text."))
     add(store, chunk(1, "Toyota tire text.", RAV4), vehicle_id=RAV4)
