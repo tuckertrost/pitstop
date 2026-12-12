@@ -73,6 +73,14 @@ vehicle's data:
 uv run pitstop-ingest build --vehicles 2022-honda-cr-v
 ```
 
+Then search it. This prints the chunks that best match, with their page numbers and headings:
+
+```bash
+uv run pitstop-search 2022-honda-cr-v "tire pressure"
+```
+
+Use `--full` for whole chunks instead of previews, and `-k 3` for fewer results.
+
 If the cleaning report lists unrecognised symbols, look them up on the page and add them to
 `src/pitstop/ingest/glyphs.py`.
 

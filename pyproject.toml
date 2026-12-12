@@ -14,6 +14,7 @@ dependencies = [
 [project.scripts]
 pitstop-fetch = "pitstop.sources.cli:main"
 pitstop-ingest = "pitstop.ingest.cli:main"
+pitstop-search = "pitstop.core.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9.26,<0.10.0"]

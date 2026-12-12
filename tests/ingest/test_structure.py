@@ -138,7 +138,105 @@ def test_a_heading_with_nothing_under_it_is_kept_as_text():
     ]
 
 
+# --- labels saying which cars a heading is for ----------------------------------------------
+
+
+def test_a_label_above_a_heading_joins_it():
+    pages = [
+        page(
+            1,
+            line("Models with keyless remote", y=20, size=7.5),
+            line("Starting the Engine", y=32, size=13, bold=True),
+            line("■Starting to Drive", y=60, size=11, bold=True),
+            line(LONG, y=80),
+            line("» Starting the Engine", x=364, y=32, font="Cond"),
+            line("A note.", x=364, y=50),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Starting the Engine (Models with keyless remote)": ["A note."],
+        "Starting the Engine (Models with keyless remote) > Starting to Drive": [LONG],
+    }
+
+
+def test_a_label_below_a_heading_joins_it_when_the_heading_returns_with_another():
+    def chapter(position: int, label: str) -> Page:
+        return page(
+            position,
+            line("Audio System", y=12, size=14, bold=True),
+            line(label, y=50, size=7.5),
+            line(LONG, y=70),
+        )
+
+    pages = [
+        chapter(1, "Models with color audio system"),
+        chapter(2, "Models with Display Audio"),
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Audio System (Models with color audio system)": [LONG],
+        "Audio System (Models with Display Audio)": [LONG],
+    }
+
+
+def test_a_label_for_part_of_a_section_stays_in_the_text():
+    pages = [
+        page(
+            1,
+            line("Map Lights", y=12, size=13, bold=True),
+            line("Models with moonroof", y=40, size=7.5),
+            line(LONG, y=60),
+            line("Models without moonroof", y=80, size=7.5),
+            line("Push the lens.", y=100),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Map Lights": [
+            "Models with moonroof",
+            LONG,
+            "Models without moonroof",
+            "Push the lens.",
+        ]
+    }
+
+
 # --- matching text to headings --------------------------------------------------------------
+
+
+def test_indented_subheadings_belong_to_the_heading_above_them():
+    """As on the CR-V's page 633, where oil pressure advice was filed under the battery."""
+    pages = [
+        page(
+            1,
+            line("If the Oil Indicator Comes On", x=34, y=39, size=13, bold=True),
+            line("■What to do", x=79, y=56, bold=True),
+            line("Stop the engine.", x=79, y=70),
+            line("If the Battery Indicator Comes On", x=34, y=150, size=13, bold=True),
+            line("■What to do", x=79, y=167, bold=True),
+            line(LONG, x=79, y=181),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "If the Oil Indicator Comes On > What to do": ["Stop the engine."],
+        "If the Battery Indicator Comes On > What to do": [LONG],
+    }
+
+
+def test_text_just_above_the_next_heading_stays_with_its_own():
+    pages = [
+        page(
+            1,
+            line("■Reasons", y=56, bold=True),
+            line("The pressure is low.", y=70),
+            line("■What to do", y=78, bold=True),
+            line(LONG, y=92),
+        )
+    ]
+
+    assert outline(build_sections(pages))["Reasons"] == ["The pressure is low."]
 
 
 def test_text_goes_to_the_heading_above_it_whatever_the_pdf_order():

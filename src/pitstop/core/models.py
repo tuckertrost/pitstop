@@ -45,6 +45,15 @@ class Chunk:
     text: str
     token_count: int
 
+    @property
+    def pages(self) -> str:
+        """The pages to cite: "p. 594" or "p. 594-596"; "PDF p. 2" where none is printed."""
+        if self.page_start is None:
+            return f"PDF p. {self.source_page}"
+        if self.page_end is None or self.page_end == self.page_start:
+            return f"p. {self.page_start}"
+        return f"p. {self.page_start}-{self.page_end}"
+
 
 @dataclass(frozen=True)
 class ScoredChunk:
@@ -61,3 +70,6 @@ class EmbeddingInfo:
     model: str  # "BAAI/bge-small-en-v1.5"
     dims: int
     runtime: str  # "fastembed"
+
+    def describe(self) -> str:
+        return f"{self.model} ({self.dims} dimensions, {self.runtime})"

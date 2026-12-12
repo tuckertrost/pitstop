@@ -103,8 +103,20 @@ def test_crv_chunks(crv):
     assert capacity.heading_path == ("Information", "Specifications", "Fuel")
     assert capacity.kind == "table"
 
+    [oil] = [c for c in chunks if c.printed_start == "633" and "oil pressure is low" in c.text]
+    assert oil.heading_path[-2:] == (
+        "If the Low Oil Pressure Indicator Comes On",
+        "Reasons for the indicator to come on",
+    )
+    audio = {c.heading_path[1] for c in chunks if c.heading_path[1:2] and c.position_start < 340}
+    assert {
+        "Audio System Basic Operation (Models with color audio system)",
+        "Audio System Basic Operation (Models with Display Audio)",
+    } <= audio
+
 
 def _key(title: str) -> str:
+    title = re.sub(r" \((Models with|Models without|U\.S\.|Canadian)[^()]*\)$", "", title)
     return re.sub(r"\W+", "", title).casefold()
 
 

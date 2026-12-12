@@ -115,8 +115,8 @@ class SqliteStore:
                 _create_tables(db, embedding_info)
             elif (existing := _read_info(db, path)) != embedding_info:
                 raise StoreError(
-                    f"{path} holds embeddings from {_describe(existing)}, not "
-                    f"{_describe(embedding_info)}. Delete it and build every vehicle again."
+                    f"{path} holds embeddings from {existing.describe()}, not "
+                    f"{embedding_info.describe()}. Delete it and build every vehicle again."
                 )
             return cls(db, embedding_info)
         except BaseException:
@@ -317,10 +317,6 @@ def _read_info(db: sqlite3.Connection, path: Path) -> EmbeddingInfo:
         raise StoreError(
             f"{path} isn't a finished Pitstop database ({exc}). Delete it and build it again."
         ) from exc
-
-
-def _describe(info: EmbeddingInfo) -> str:
-    return f"{info.model} ({info.dims} dimensions, {info.runtime})"
 
 
 def _vehicle(row: tuple) -> Vehicle:

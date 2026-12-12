@@ -10,6 +10,9 @@ Text is matched to its heading by position on the page, because a PDF may list s
 headings before any of their text. Text with no heading above it continues the section
 from the page before.
 
+A label such as "Models with Display Audio" says which cars a heading is for. It's added to the
+heading, `Phone Setup (Models with Display Audio)`, so every chunk under it carries it.
+
 Sidebar notes start with a marked title that repeats the heading they're about. Notes are
 filed under that heading, after its main text, so they never interrupt a procedure.
 """
@@ -37,9 +40,16 @@ FOOTNOTE = re.compile(r"^\*\d*\s*:")
 SHRUNK_SIZE = 0.9  # at least this share of the larger size
 SHRUNK_COUNT = 0.1  # at most this share of the larger size's headings
 
-SAME_COLUMN = 25.0  # points: headings this close in x share a column
+# Which cars a part of the manual is for, printed in small type by itself.
+LABEL = re.compile(r"^(Models? (with|without) .{1,60}|(U\.S\.|Canadian) models)$")
+LABEL_SUFFIX = re.compile(r" \((Models? (with|without) |(U\.S\.|Canadian) models)[^()]*\)$")
+LABEL_ABOVE = 8.0  # points: at most this far above its heading
+LABEL_BELOW = 40.0  # points: at most this far below its heading
+
+SAME_COLUMN = 100.0  # points: headings this close in x share a column; subheadings are indented
 COLUMN_GAP = 60.0  # points: text this far apart on one line is in different columns
-SLACK = 8.0  # points: text may start this far left of or above its heading
+SLACK = 8.0  # points: text may start this far left of its heading
+SLACK_ABOVE = 4.0  # points: or this far above it, when they share a line
 
 
 @dataclass(frozen=True)
@@ -73,8 +83,9 @@ class _Piece:
 
     lines: tuple[Line, ...]
     bbox: BBox
-    kind: str  # "heading", "note_title", "text" or "table"
+    kind: str  # "heading", "note_title", "label", "text" or "table"
     size: float = 0.0
+    label: str = ""  # which cars a heading is for, if it says
 
     @property
     def text(self) -> str:
@@ -103,6 +114,7 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
 
     split = [_pieces(page, body_size, body_font) for page in pages]
     levels = _heading_levels(split)
+    split = _attach_labels(split)
 
     for page, pieces in zip(pages, split, strict=True):
         started = [title for position, title in chapters if position <= page.position]
@@ -116,7 +128,8 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
             level = levels[piece.size]
             while stack and stack[-1][0] <= level:
                 stack.pop()
-            stack.append((level, _plain(piece.text)))
+            title = _plain(piece.text)
+            stack.append((level, f"{title} ({piece.label})" if piece.label else title))
             path = _path(chapter, stack)
             opened.append((start(path), page))
             anchors.append((piece, path, False))
@@ -182,6 +195,8 @@ def _pieces(page: Page, body_size: float, body_font: str) -> list[_Piece]:
                     pieces.append(_Piece((), area, "table"))  # holds the table's place
                 tables[area].append(line)
                 kind = "table"
+            elif kind == "text" and _is_label(line, body_size):
+                kind = "label"
             # A title may wrap onto a second line that looks the same but has no mark.
             wraps = (
                 run_kind in ("heading", "note_title")
@@ -233,6 +248,66 @@ def _continues_title(title: Line, line: Line) -> bool:
         and line.bbox[0] < title.bbox[2]
         and line.bbox[2] > title.bbox[0]
     )
+
+
+def _is_label(line: Line, body_size: float) -> bool:
+    text = line.text.strip()
+    small = all(span.size < body_size for span in line.spans)
+    return small and not text.endswith(".") and bool(LABEL.match(text))
+
+
+def _attach_labels(split: Sequence[list[_Piece]]) -> list[list[_Piece]]:
+    """Move each label that covers a whole heading onto that heading.
+
+    A label just above a heading is about that heading. One just below a heading covers it only
+    if the heading comes up again with another label, as the CR-V's two audio chapters do;
+    otherwise a second label may follow under the same heading, so it stays in the text.
+    """
+    above: dict[tuple[int, int], int] = {}  # (page, heading) -> label, as indexes
+    below: dict[tuple[int, int], int] = {}
+    for page, pieces in enumerate(split):
+        headings = [i for i, piece in enumerate(pieces) if piece.kind == "heading"]
+        for i, label in enumerate(pieces):
+            if label.kind != "label":
+                continue
+            x, top, bottom = label.bbox[0], label.bbox[1], label.bbox[3]
+            for h in headings:
+                box = pieces[h].bbox
+                if abs(box[0] - x) < SLACK and -2 <= box[1] - bottom <= LABEL_ABOVE:
+                    above[(page, h)] = i
+                elif (
+                    abs(box[0] - x) < SLACK
+                    and 0 <= top - box[3] <= LABEL_BELOW
+                    and not any(
+                        box[3] <= other.bbox[1] < top and other.bbox[0] < label.bbox[2]
+                        for other in pieces
+                    )
+                ):
+                    below[(page, h)] = i
+
+    labels_of: dict[str, set[str]] = {}  # heading -> the labels found below it
+    for (page, h), i in below.items():
+        labels_of.setdefault(_key(split[page][h].text), set()).add(split[page][i].text)
+    covering = {
+        (page, h): i
+        for (page, h), i in below.items()
+        if len(labels_of[_key(split[page][h].text)]) > 1
+    } | above
+
+    out = []
+    for page, pieces in enumerate(split):
+        used = {i for (p, _), i in covering.items() if p == page}
+        new = []
+        for i, piece in enumerate(pieces):
+            if (page, i) in covering:
+                piece = replace(piece, label=pieces[covering[(page, i)]].text)
+            elif piece.kind == "label":
+                if i in used:
+                    continue
+                piece = replace(piece, kind="text")
+            new.append(piece)
+        out.append(new)
+    return out
 
 
 def _heading_levels(split: Sequence[Sequence[_Piece]]) -> dict[float, float]:
@@ -320,7 +395,7 @@ def _by_column(headings: list[_Piece]) -> list[_Piece]:
 def _anchor_for(box: BBox, anchors: list) -> tuple | None:
     """The closest heading above the text, in the nearest column at or left of it."""
     x, y = box[0], box[1]
-    above = [a for a in anchors if a[0].bbox[0] <= x + SLACK and a[0].bbox[1] <= y + SLACK]
+    above = [a for a in anchors if a[0].bbox[0] <= x + SLACK and a[0].bbox[1] <= y + SLACK_ABOVE]
     if not above:
         return None
     nearest = max(a[0].bbox[0] for a in above)
@@ -380,7 +455,8 @@ def _plain(title: str) -> str:
 
 
 def _key(title: str) -> str:
-    return re.sub(r"\W+", "", title).casefold()
+    """A title in a form that can be compared: no label, spacing, punctuation or case."""
+    return re.sub(r"\W+", "", LABEL_SUFFIX.sub("", title)).casefold()
 
 
 # --- text -----------------------------------------------------------------------------------
