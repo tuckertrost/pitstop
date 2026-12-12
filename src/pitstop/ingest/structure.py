@@ -1,17 +1,16 @@
 """Turns cleaned pages into sections: a heading path and the text that belongs under it.
 
-Headings are found by how they look. A line is a heading when it's clearly larger than body
-text and is also bold or in another font, or when it's a bold line starting with a square
-("■Fuse Box A"). Larger headings contain smaller ones, and the bookmarked chapter contains
-them all, which gives paths such as `Maintenance > Checking and Maintaining Tires > Tire
-Labeling`.
+Headings are found by how they look (see `pieces.py`). Larger headings contain smaller ones,
+and the bookmarked chapter contains them all, which gives paths such as `Maintenance >
+Checking and Maintaining Tires > Tire Labeling`.
 
 Text is matched to its heading by position on the page, because a PDF may list several
 headings before any of their text. Text with no heading above it continues the section
-from the page before.
+from the page before, or from the column before.
 
-A label such as "Models with Display Audio" says which cars a heading is for. It's added to the
-heading, `Phone Setup (Models with Display Audio)`, so every chunk under it carries it.
+Whatever changes the meaning of some text stays with it. A label such as "Models with Display
+Audio" joins the heading or text it's printed above, a footnote goes to the table or section
+that points to it, and a star becomes "(not available on all models)".
 
 Sidebar notes start with a marked title that repeats the heading they're about. Notes are
 filed under that heading, after its main text, so they never interrupt a procedure.
@@ -26,30 +25,28 @@ from dataclasses import dataclass, field, replace
 
 from pitstop.ingest.glyphs import NOTE_MARK
 from pitstop.ingest.pages import BBox, Bookmark, Line, Page
-
-HEADING_SIZE = 1.2  # times the body size
-MAX_HEADING_CHARS = 150
-SQUARE = "■"
-ALERT = re.compile(r"^⚠?\s*(WARNING|CAUTION|DANGER|NOTICE|NOTE)\s*$")
-# A line starting a list item, a numbered step or a footnote starts a new line of text.
-ITEM_START = re.compile(r"^\s*(■|●|•|❚|▶|\d{1,2}\.\s|\*\d*\s*:|⚠|See\s)")
-FOOTNOTE = re.compile(r"^\*\d*\s*:")
+from pitstop.ingest.pieces import (
+    FOOTNOTE,
+    ITEM_START,
+    MARK,
+    SLACK,
+    SQUARE,
+    Footnote,
+    Piece,
+    footnotes,
+    key,
+    split_pages,
+)
 
 # A long heading is printed slightly smaller to fit its line. A size used for far fewer
 # headings than a size just above it counts as that size, so it doesn't look like a subheading.
 SHRUNK_SIZE = 0.9  # at least this share of the larger size
 SHRUNK_COUNT = 0.1  # at most this share of the larger size's headings
 
-# Which cars a part of the manual is for, printed in small type by itself.
-LABEL = re.compile(r"^(Models? (with|without) .{1,60}|(U\.S\.|Canadian) models)$")
-LABEL_SUFFIX = re.compile(r" \((Models? (with|without) |(U\.S\.|Canadian) models)[^()]*\)$")
-LABEL_ABOVE = 8.0  # points: at most this far above its heading
-LABEL_BELOW = 40.0  # points: at most this far below its heading
-
 SAME_COLUMN = 100.0  # points: headings this close in x share a column; subheadings are indented
-COLUMN_GAP = 60.0  # points: text this far apart on one line is in different columns
-SLACK = 8.0  # points: text may start this far left of its heading
-SLACK_ABOVE = 4.0  # points: or this far above it, when they share a line
+SLACK_ABOVE = 4.0  # points: text may start this far above its heading, when they share a line
+MAX_TITLE_NOTE = 60  # characters: a longer footnote to a heading goes in the text instead
+COUNTRY = re.compile(r"^(U\.S\.|Canadian) models$")
 
 
 @dataclass(frozen=True)
@@ -60,10 +57,12 @@ class Passage:
     position: int
     printed_page: str | None
     table: bool = False
+    labels: tuple[str, ...] = ()  # which cars or case it's for, as printed above it
+    notes: tuple[str, ...] = ()  # the footnotes a table points to
 
     @property
     def text(self) -> str:
-        return "\n".join(self.lines)
+        return "\n".join((*self.labels, *self.lines, *self.notes))
 
 
 @dataclass
@@ -78,18 +77,23 @@ class Section:
 
 
 @dataclass(frozen=True)
-class _Piece:
-    """Part of a page: a heading, a note title, or text."""
+class _Open:
+    """A heading that text can fall under."""
 
-    lines: tuple[Line, ...]
+    title: str  # without footnote marks or label, to compare with note titles and bookmarks
+    path: tuple[str, ...]  # its full path
+
+
+_Trail = tuple[_Open, ...]  # the open headings at some point, outermost first
+
+
+@dataclass(frozen=True)
+class _Anchor:
+    """Something on the page that text can belong to: a heading or a note title."""
+
     bbox: BBox
-    kind: str  # "heading", "note_title", "label", "text" or "table"
-    size: float = 0.0
-    label: str = ""  # which cars a heading is for, if it says
-
-    @property
-    def text(self) -> str:
-        return " ".join(" ".join(line.text for line in self.lines).split())
+    path: tuple[str, ...]
+    is_note: bool = False
 
 
 def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) -> list[Section]:
@@ -99,12 +103,12 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
     near-identical chapters for different equipment (the CR-V's two audio systems), and their
     instructions must not be mixed.
     """
-    body_size, body_font = _body_style(pages)
-    chapters = sorted((b.position, _plain(b.title)) for b in bookmarks if b.level == 1)
+    split = split_pages(pages)
+    notes = [footnotes(page, pieces) for page, pieces in zip(pages, split, strict=True)]
+    trails = _heading_trails(pages, split, notes, bookmarks)
+
     sections: list[Section] = []
     latest: dict[tuple[str, ...], Section] = {}  # the newest section with each path
-    stack: list[tuple[float, str]] = []  # the open headings, largest first
-    chapter: str | None = None
     opened: list[tuple[Section, Page]] = []  # each heading's section, and the page it's on
 
     def start(path: tuple[str, ...]) -> Section:
@@ -112,51 +116,52 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
         sections.append(section)
         return section
 
-    split = [_pieces(page, body_size, body_font) for page in pages]
-    levels = _heading_levels(split)
-    split = _attach_labels(split)
-
-    for page, pieces in zip(pages, split, strict=True):
-        started = [title for position, title in chapters if position <= page.position]
-        if started and started[-1] != chapter:
-            chapter = started[-1]
-            stack = []
-
-        anchors: list[tuple[_Piece, tuple[str, ...], bool]] = []  # (piece, path, is a note)
-        carried = _path(chapter, stack)
-        for piece in _by_column([p for p in pieces if p.kind == "heading"]):
-            level = levels[piece.size]
-            while stack and stack[-1][0] <= level:
-                stack.pop()
-            title = _plain(piece.text)
-            stack.append((level, f"{title} ({piece.label})" if piece.label else title))
-            path = _path(chapter, stack)
-            opened.append((start(path), page))
-            anchors.append((piece, path, False))
-        known = [carried, *(path for _, path, _ in anchors)]
+    for page, pieces, page_notes, (carried, headings) in zip(
+        pages, split, notes, trails, strict=True
+    ):
+        anchors: list[_Anchor] = []
+        pending: list[tuple[list[Passage], Footnote]] = []  # footnotes, and where they go
+        for piece, trail in headings:
+            section = start(_path(trail))
+            opened.append((section, page))
+            anchors.append(_Anchor(piece.bbox, section.path))
+            pending += [
+                (section.passages, note)
+                for note in _notes_for(piece.lines, page_notes)
+                if not _fits_title(note)
+            ]
+        known = [carried, *(trail for _, trail in headings)]
         for piece in pieces:
             if piece.kind == "note_title":
-                anchors.append((piece, _note_path(_plain(piece.text), known), True))
+                path = _note_path(_title(piece), known)
+                anchors.append(_Anchor(piece.bbox, path, is_note=True))
 
-        for piece in pieces:
-            if piece.kind not in ("text", "table"):
-                continue
-            anchor = _anchor_for(piece.bbox, anchors)
+        filed: list[tuple[Section, bool]] = []  # the lists that got text from this page
+        for piece in _texts(pieces, page_notes):
+            anchor = _anchor_for(piece.bbox, anchors, pieces)
             parts = [(anchor, piece.lines)]
             if piece.kind == "table":
                 parts = _split_table(piece, anchor, anchors)
-            for anchor, lines in parts:
-                path, is_note = (anchor[1], anchor[2]) if anchor else (carried, False)
+            for number, (own, lines) in enumerate(parts):
+                path = own.path if own else _path(carried)
                 section = latest.get(path) or start(path)
-                _add(
-                    section.notes if is_note else section.passages,
-                    Passage(
-                        tuple(table_rows(lines) if piece.kind == "table" else paragraphs(lines)),
-                        page.position,
-                        page.printed_page,
-                        piece.kind == "table",
-                    ),
-                )
+                is_note = bool(own and own.is_note)
+                passages = section.notes if is_note else section.passages
+                labels = piece.labels if number == 0 else ()
+                _add(passages, _passage(piece, lines, labels, page, page_notes))
+                if (section, is_note) not in filed:
+                    filed.append((section, is_note))
+                if piece.kind == "text":
+                    pending += [
+                        (passages, note)
+                        for note in _notes_for(lines, page_notes)
+                        # A star is written out in the text; a footnote can be the text.
+                        if note.mark != "*" and note.bbox != piece.bbox
+                    ]
+        _add_footnotes(pending, page)
+        for section, is_note in filed:
+            if is_note:
+                _label_country_notes(section, page)
 
     # A heading with nothing under it can be the information itself ("Fuel tank capacity:
     # 14 US gal"), so its words become its text.
@@ -167,150 +172,139 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
     return [section for section in sections if section.all_passages]
 
 
-# --- splitting a page into headings and text ------------------------------------------------
+# --- headings and paths ---------------------------------------------------------------------
 
 
-def _body_style(pages: Sequence[Page]) -> tuple[float, str]:
-    styles: Counter[tuple[float, str]] = Counter()
-    for page in pages:
-        for block in page.text_blocks:
-            for line in block.lines:
-                for span in line.spans:
-                    styles[(span.size, span.font)] += len(span.text.strip())
-    return styles.most_common(1)[0][0] if styles else (0.0, "")
+@dataclass
+class _Heading:
+    piece: Piece
+    page: int
+    level: float
+    title: str
+    shown: str  # the title with its label and short footnotes
+    parent: _Heading | None
+    chapter: int  # index into the chapters, or -1
+    under: str = ""  # the heading before it that says which of several it is
 
 
-def _pieces(page: Page, body_size: float, body_font: str) -> list[_Piece]:
-    pieces: list[_Piece] = []
-    tables: dict[BBox, list[Line]] = {}
-    for block in page.text_blocks:
-        run: list[Line] = []
-        run_kind, run_size = "", 0.0
-        for line in block.lines:
-            kind, size = _line_kind(line, body_size, body_font)
-            area = _table_area(line, page) if kind == "text" else None
-            if area is not None:
-                if area not in tables:
-                    tables[area] = []
-                    pieces.append(_Piece((), area, "table"))  # holds the table's place
-                tables[area].append(line)
-                kind = "table"
-            elif kind == "text" and _is_label(line, body_size):
-                kind = "label"
-            # A title may wrap onto a second line that looks the same but has no mark.
-            wraps = (
-                run_kind in ("heading", "note_title")
-                and kind == "text"
-                and not ITEM_START.match(line.text)
-                and _same_look(run[-1], line)
-            )
-            same = kind == run_kind and (kind != "heading" or size == run_size)
-            if (same or wraps) and not _apart(run, line):
-                run.append(line)
-                continue
-            _close(pieces, run, run_kind, run_size)
-            run, run_kind, run_size = [line], kind, size
-        _close(pieces, run, run_kind, run_size)
-    return _join_wrapped_titles(
-        [_Piece(tuple(tables[p.bbox]), p.bbox, "table") if p.kind == "table" else p for p in pieces]
-    )
+def _heading_trails(
+    pages: Sequence[Page],
+    split: Sequence[Sequence[Piece]],
+    notes: Sequence[Sequence[Footnote]],
+    bookmarks: Sequence[Bookmark],
+) -> list[tuple[_Trail, list[tuple[Piece, _Trail]]]]:
+    """For each page, the trail it starts with, and each heading with its own trail."""
+    levels = _heading_levels(split)
+    chapters = sorted((b.position, _plain(b.title)) for b in bookmarks if b.level == 1)
 
+    found: list[_Heading] = []
+    starts: list[tuple[int, _Heading | None]] = []  # each page's chapter and open heading
+    current: _Heading | None = None
+    chapter = -1
+    for number, (page, pieces) in enumerate(zip(pages, split, strict=True)):
+        started = sum(position <= page.position for position, _ in chapters) - 1
+        if started != chapter:
+            chapter, current = started, None
+        starts.append((chapter, current))
+        for piece in _by_column([p for p in pieces if p.kind == "heading"]):
+            level = levels[piece.size]
+            while current and current.level <= level:
+                current = current.parent
+            title = _title(piece)
+            shown = _shown_title(piece, notes[number])
+            current = _Heading(piece, number, level, title, shown, current, chapter)
+            found.append(current)
+    _tell_repeats_apart(found)
 
-def _join_wrapped_titles(pieces: list[_Piece]) -> list[_Piece]:
-    """Give a heading back its second line when the PDF puts that in the next block."""
-    out: list[_Piece] = []
-    for piece in pieces:
-        title = out[-1] if out else None
-        if title and title.kind == "heading" and piece.kind in ("heading", "text"):
-            lines = list(piece.lines)
-            moved: list[Line] = []
-            while lines and _continues_title((*title.lines, *moved)[-1], lines[0]):
-                moved.append(lines.pop(0))
-            if moved:
-                out[-1] = _piece([*title.lines, *moved], "heading", title.size)
-                if lines:
-                    out.append(_piece(lines, piece.kind, piece.size))
-                continue
-        out.append(piece)
-    # A heading that ends like a sentence is one, in large or bold type.
+    def trail(heading: _Heading | None, chapter: int) -> _Trail:
+        chain = []
+        while heading:
+            chain.append(heading)
+            heading = heading.parent
+        name = chapters[chapter][1] if chapter >= 0 else None
+        out: list[_Open] = []
+        if name and (not chain or key(chain[-1].title) != key(name)):
+            out.append(_Open(name, (name,)))
+        for item in reversed(chain):
+            before = out[-1].path if out else ()
+            own = (item.under, item.shown) if item.under else (item.shown,)
+            out.append(_Open(item.title, (*before, *own)))
+        return tuple(out)
+
+    on_page: list[list[tuple[Piece, _Trail]]] = [[] for _ in pages]
+    for heading in found:
+        on_page[heading.page].append((heading.piece, trail(heading, heading.chapter)))
     return [
-        replace(p, kind="text", size=0.0) if p.kind == "heading" and p.text.endswith(".") else p
-        for p in out
+        (trail(heading, chapter), on_page[number])
+        for number, (chapter, heading) in enumerate(starts)
     ]
 
 
-def _continues_title(title: Line, line: Line) -> bool:
-    height = title.bbox[3] - title.bbox[1]
-    return (
-        not ITEM_START.match(line.text)
-        and _same_look(title, line)
-        and -height / 2 < line.bbox[1] - title.bbox[3] < height / 2
-        and line.bbox[0] < title.bbox[2]
-        and line.bbox[2] > title.bbox[0]
-    )
+def _tell_repeats_apart(headings: Sequence[_Heading]) -> None:
+    """Say which one a repeated heading is, when only the heading before it does.
 
-
-def _is_label(line: Line, body_size: float) -> bool:
-    text = line.text.strip()
-    small = all(span.size < body_size for span in line.spans)
-    return small and not text.endswith(".") and bool(LABEL.match(text))
-
-
-def _attach_labels(split: Sequence[list[_Piece]]) -> list[list[_Piece]]:
-    """Move each label that covers a whole heading onto that heading.
-
-    A label just above a heading is about that heading. One just below a heading covers it only
-    if the heading comes up again with another label, as the CR-V's two audio chapters do;
-    otherwise a second label may follow under the same heading, so it stays in the text.
+    The CR-V lists "Fuse Box A", "Circuit protected", "Fuse Box B", "Circuit protected", all in
+    the same type. Each fuse table needs its box in its path.
     """
-    above: dict[tuple[int, int], int] = {}  # (page, heading) -> label, as indexes
-    below: dict[tuple[int, int], int] = {}
-    for page, pieces in enumerate(split):
-        headings = [i for i, piece in enumerate(pieces) if piece.kind == "heading"]
-        for i, label in enumerate(pieces):
-            if label.kind != "label":
+    families: dict[tuple, list[_Heading]] = {}
+    for heading in headings:
+        families.setdefault((id(heading.parent), heading.chapter), []).append(heading)
+    for family in families.values():
+        counts = Counter(heading.shown for heading in family)
+        before: _Heading | None = None  # the last heading that isn't repeated
+        groups: dict[int, int] = {}  # how many repeated headings follow each of those
+        follows: dict[str, list[tuple[_Heading, _Heading | None]]] = {}
+        for heading in family:
+            if counts[heading.shown] == 1:
+                before = heading
                 continue
-            x, top, bottom = label.bbox[0], label.bbox[1], label.bbox[3]
-            for h in headings:
-                box = pieces[h].bbox
-                if abs(box[0] - x) < SLACK and -2 <= box[1] - bottom <= LABEL_ABOVE:
-                    above[(page, h)] = i
-                elif (
-                    abs(box[0] - x) < SLACK
-                    and 0 <= top - box[3] <= LABEL_BELOW
-                    and not any(
-                        box[3] <= other.bbox[1] < top and other.bbox[0] < label.bbox[2]
-                        for other in pieces
-                    )
-                ):
-                    below[(page, h)] = i
-
-    labels_of: dict[str, set[str]] = {}  # heading -> the labels found below it
-    for (page, h), i in below.items():
-        labels_of.setdefault(_key(split[page][h].text), set()).add(split[page][i].text)
-    covering = {
-        (page, h): i
-        for (page, h), i in below.items()
-        if len(labels_of[_key(split[page][h].text)]) > 1
-    } | above
-
-    out = []
-    for page, pieces in enumerate(split):
-        used = {i for (p, _), i in covering.items() if p == page}
-        new = []
-        for i, piece in enumerate(pieces):
-            if (page, i) in covering:
-                piece = replace(piece, label=pieces[covering[(page, i)]].text)
-            elif piece.kind == "label":
-                if i in used:
-                    continue
-                piece = replace(piece, kind="text")
-            new.append(piece)
-        out.append(new)
-    return out
+            groups[id(before)] = groups.get(id(before), 0) + 1
+            follows.setdefault(heading.shown, []).append((heading, before))
+        for repeats in follows.values():
+            first = repeats[0][1]
+            pairs = all(groups[id(owner)] == 1 for _, owner in repeats)
+            for heading, owner in repeats:
+                if owner and (pairs or owner is not first):
+                    heading.under = owner.shown
 
 
-def _heading_levels(split: Sequence[Sequence[_Piece]]) -> dict[float, float]:
+def _path(trail: _Trail) -> tuple[str, ...]:
+    return trail[-1].path if trail else ()
+
+
+def _note_path(title: str, known: Sequence[_Trail]) -> tuple[str, ...]:
+    """The path of the heading a note is about: the one its title repeats."""
+    for trail in reversed(known):
+        for heading in reversed(trail):
+            if key(heading.title) == key(title):
+                return heading.path
+    return (*_path(known[0]), title)
+
+
+def _title(piece: Piece) -> str:
+    """A heading's words, without any footnote marks."""
+    return re.sub(r"(?<=\S)\*\d*", "", _plain(piece.text)).strip()
+
+
+def _shown_title(piece: Piece, notes: Sequence[Footnote]) -> str:
+    """The title for the path: short footnotes written out where they're marked, then the label.
+
+    "Moonroof* or Panoramic Roof*1" needs each note beside the right roof.
+    """
+    asides = {n.mark: f" ({_aside(n)})" for n in _notes_for(piece.lines, notes) if _fits_title(n)}
+    title = re.sub(r"(?<=\S)\*\d*", lambda m: asides.get(m[0], ""), _plain(piece.text)).strip()
+    return f"{title} ({piece.label})" if piece.label else title
+
+
+def _fits_title(note: Footnote) -> bool:
+    return len(note.text) <= MAX_TITLE_NOTE
+
+
+def _plain(title: str) -> str:
+    return " ".join(title.replace(SQUARE, " ").replace(NOTE_MARK, " ").split()).strip()
+
+
+def _heading_levels(split: Sequence[Sequence[Piece]]) -> dict[float, float]:
     """The level of each heading size: itself, or the larger size it was shrunk from."""
     counts = Counter(p.size for pieces in split for p in pieces if p.kind == "heading")
     levels: dict[float, float] = {}
@@ -324,97 +318,99 @@ def _heading_levels(split: Sequence[Sequence[_Piece]]) -> dict[float, float]:
     return levels
 
 
-def _apart(run: list[Line], line: Line) -> bool:
-    """True when a line is in another column than the run, such as a figure label."""
-    left, right = min(r.bbox[0] for r in run), max(r.bbox[2] for r in run)
-    gap = max(line.bbox[0] - right, left - line.bbox[2])
-    beside = line.bbox[1] < run[-1].bbox[3] - 1 and line.bbox[3] > run[-1].bbox[1] + 1
-    return gap > (COLUMN_GAP if beside else 0)
-
-
-def _close(pieces: list[_Piece], run: list[Line], kind: str, size: float) -> None:
-    if run and kind != "table":
-        pieces.append(_piece(run, kind, size))
-
-
-def _piece(lines: Sequence[Line], kind: str, size: float) -> _Piece:
-    box = (
-        min(line.bbox[0] for line in lines),
-        min(line.bbox[1] for line in lines),
-        max(line.bbox[2] for line in lines),
-        max(line.bbox[3] for line in lines),
-    )
-    return _Piece(tuple(lines), box, kind, size)
-
-
-def _line_kind(line: Line, body_size: float, body_font: str) -> tuple[str, float]:
-    text = line.text.strip()
-    if text.startswith(NOTE_MARK):
-        return "note_title", 0.0
-    spans = [span for span in line.spans if any(char.isalnum() for char in span.text)]
-    if not spans or line.vertical or len(text) > MAX_HEADING_CHARS or ALERT.match(text):
-        return "text", 0.0
-    span = max(spans, key=lambda s: len(s.text.strip()))
-    large = span.size >= body_size * HEADING_SIZE and (span.bold or span.font != body_font)
-    square = text.startswith(SQUARE) and all(s.bold for s in spans if len(s.text.strip()) > 2)
-    return ("heading", span.size) if large or square else ("text", 0.0)
-
-
-def _same_look(a: Line, b: Line) -> bool:
-    def look(line: Line) -> tuple[float, str]:
-        span = max(line.spans, key=lambda s: len(s.text.strip()))
-        return (span.size, span.font)
-
-    return look(a) == look(b)
-
-
-def _table_area(line: Line, page: Page) -> BBox | None:
-    x, y = (line.bbox[0] + line.bbox[2]) / 2, (line.bbox[1] + line.bbox[3]) / 2
-    for area in page.table_areas:
-        if area[0] - 2 <= x <= area[2] + 2 and area[1] - 2 <= y <= area[3] + 2:
-            return area
-    return None
-
-
-# --- matching text to headings --------------------------------------------------------------
-
-
-def _by_column(headings: list[_Piece]) -> list[_Piece]:
+def _by_column(headings: list[Piece]) -> list[Piece]:
     """Headings column by column, top to bottom."""
     starts: list[float] = []
     for x in sorted(h.bbox[0] for h in headings):
         if not starts or x - starts[-1] > SAME_COLUMN:
             starts.append(x)
 
-    def column(heading: _Piece) -> int:
+    def column(heading: Piece) -> int:
         return max(i for i, start in enumerate(starts) if start <= heading.bbox[0])
 
     return sorted(headings, key=lambda h: (column(h), h.bbox[1]))
 
 
-def _anchor_for(box: BBox, anchors: list) -> tuple | None:
+# --- matching text to headings --------------------------------------------------------------
+
+
+def _anchor_for(box: BBox, anchors: Sequence[_Anchor], pieces: Sequence[Piece]) -> _Anchor | None:
     """The closest heading above the text, in the nearest column at or left of it."""
     x, y = box[0], box[1]
-    above = [a for a in anchors if a[0].bbox[0] <= x + SLACK and a[0].bbox[1] <= y + SLACK_ABOVE]
+    above = [a for a in anchors if a.bbox[0] <= x + SLACK and a.bbox[1] <= y + SLACK_ABOVE]
     if not above:
         return None
-    nearest = max(a[0].bbox[0] for a in above)
-    column = [a for a in above if nearest - a[0].bbox[0] <= SAME_COLUMN]
-    return max(column, key=lambda a: a[0].bbox[1])
+    if before := _from_last_column(box, anchors, pieces):
+        return before
+    nearest = max(a.bbox[0] for a in above)
+    column = [a for a in above if nearest - a.bbox[0] <= SAME_COLUMN]
+    return max(column, key=lambda a: a.bbox[1])
 
 
-def _split_table(table: _Piece, anchor: tuple | None, anchors: list) -> list[tuple]:
+def _from_last_column(
+    box: BBox, anchors: Sequence[_Anchor], pieces: Sequence[Piece]
+) -> _Anchor | None:
+    """The last heading of the column before, for text that runs on from its bottom.
+
+    That's text at the top of a column whose own headings all come later.
+    """
+    own = [a for a in anchors if -SLACK <= box[0] - a.bbox[0] <= SAME_COLUMN]
+    if not own or any(a.bbox[1] <= box[1] + SLACK_ABOVE for a in own):
+        return None
+    left = [a for a in anchors if a.bbox[0] < min(o.bbox[0] for o in own) - SAME_COLUMN]
+    if not left or any(a.is_note for a in (*own, *left)):
+        return None
+    top = min(
+        piece.bbox[1]
+        for piece in pieces
+        if abs(piece.bbox[0] - box[0]) <= SLACK and piece.bbox[1] <= box[1]
+    )
+    if top > min(a.bbox[1] for a in left) + SLACK:
+        return None  # it starts below a heading that may cover both columns
+    nearest = max(a.bbox[0] for a in left)
+    return max((a for a in left if nearest - a.bbox[0] <= SAME_COLUMN), key=lambda a: a.bbox[1])
+
+
+def _split_table(
+    table: Piece, anchor: _Anchor | None, anchors: Sequence[_Anchor]
+) -> list[tuple[_Anchor | None, list[Line]]]:
     """Split a table area at the headings inside it, as (heading, lines) pairs.
 
     Small tables stacked under their own headings can be found as one table.
     """
     x0, y0, x1, y1 = table.bbox
-    inside = [a for a in anchors if x0 - 2 <= a[0].bbox[0] <= x1 and y0 - 2 <= a[0].bbox[1] <= y1]
-    parts: dict[int, tuple] = {}
+    inside = [a for a in anchors if x0 - 2 <= a.bbox[0] <= x1 and y0 - 2 <= a.bbox[1] <= y1]
+    parts: dict[int, tuple[_Anchor | None, list[Line]]] = {}
     for line in table.lines:
-        own = _anchor_for(line.bbox, inside) or anchor
+        own = _anchor_for(line.bbox, inside, ()) or anchor
         parts.setdefault(id(own), (own, []))[1].append(line)
     return list(parts.values())
+
+
+def _passage(
+    piece: Piece,
+    lines: Sequence[Line],
+    labels: Sequence[str],
+    page: Page,
+    notes: Sequence[Footnote],
+) -> Passage:
+    table = piece.kind == "table"
+    legend = next((note for note in notes if note.mark == "*"), None)
+
+    def written_out(text: str) -> str:
+        if not legend:
+            return text
+        return re.sub(r"(?<=\S)\*(?!\d)", f" ({_aside(legend)})", text)
+
+    words = table_rows(lines) if table else [written_out(text) for text in paragraphs(lines)]
+    return Passage(
+        tuple(words),
+        page.position,
+        page.printed_page,
+        table,
+        tuple(written_out(label) for label in labels),
+        tuple(note.line for note in _notes_for(lines, notes)) if table else (),
+    )
 
 
 def _add(passages: list[Passage], new: Passage) -> None:
@@ -422,55 +418,117 @@ def _add(passages: list[Passage], new: Passage) -> None:
     last = passages[-1] if passages else None
     if (
         last
-        and not (last.table or new.table)
+        and not (last.table or new.table or new.labels)
         and new.lines[0][:1].islower()
         and not last.lines[-1].endswith((".", ":", "!", "?"))
         and last.position == new.position
     ):
         joined = f"{last.lines[-1]} {new.lines[0]}"
-        new = Passage((*last.lines[:-1], joined, *new.lines[1:]), last.position, last.printed_page)
+        new = replace(last, lines=(*last.lines[:-1], joined, *new.lines[1:]))
         passages.pop()
     passages.append(new)
 
 
-def _note_path(title: str, known: Sequence[tuple[str, ...]]) -> tuple[str, ...]:
-    """The path of the heading a note is about: the one its title repeats."""
-    wanted = _key(title)
-    for path in reversed(known):
-        for depth in range(len(path), 0, -1):
-            if _key(path[depth - 1]) == wanted:
-                return path[:depth]
-    return (*known[0], title)
+# --- footnotes and labels -------------------------------------------------------------------
 
 
-def _path(chapter: str | None, stack: Sequence[tuple[float, str]]) -> tuple[str, ...]:
-    titles = [title for _, title in stack]
-    if chapter and (not titles or _key(titles[0]) != _key(chapter)):
-        titles.insert(0, chapter)
-    return tuple(titles)
+def _texts(pieces: Sequence[Piece], notes: Sequence[Footnote]) -> list[Piece]:
+    """The text and tables, with any footnote that nothing points to kept as text."""
+    used = [
+        note
+        for piece in pieces
+        if piece.kind != "footnote"
+        for note in _notes_for(piece.lines, notes)
+    ]
+    boxes = {note.bbox for note in used}
+    out = []
+    for piece in pieces:
+        if piece.kind in ("text", "table"):
+            out.append(piece)
+        elif piece.kind == "footnote" and piece.bbox not in boxes:
+            out.append(replace(piece, kind="text"))
+    return out
 
 
-def _plain(title: str) -> str:
-    return " ".join(title.replace(SQUARE, " ").replace(NOTE_MARK, " ").split()).rstrip("*").strip()
+def _notes_for(lines: Sequence[Line], notes: Sequence[Footnote]) -> list[Footnote]:
+    """The footnotes that some lines point to, in the order they're listed."""
+    found = []
+    for line in lines:
+        for mark in MARK.findall(line.text) if notes else ():
+            same = [note for note in notes if note.mark == mark]
+            if same:
+                found.append(min(same, key=lambda note: _distance(line.bbox, note.bbox)))
+    return [note for note in notes if note in found]
 
 
-def _key(title: str) -> str:
-    """A title in a form that can be compared: no label, spacing, punctuation or case."""
-    return re.sub(r"\W+", "", LABEL_SUFFIX.sub("", title)).casefold()
+def _distance(line: BBox, note: BBox | None) -> tuple[bool, float]:
+    """How far a footnote is from the line pointing to it. One below it in its column wins.
+
+    A page with several small tables can have a "*1" for each.
+    """
+    if note is None:
+        return (False, 0.0)
+    in_column = note[0] < line[2] + SLACK and note[2] > line[0] - SLACK and note[1] >= line[1]
+    return (not in_column, abs(note[1] - line[1]) + abs(note[0] - line[0]))
+
+
+def _aside(note: Footnote) -> str:
+    """A footnote's words, to write inside a sentence or title."""
+    text = note.text.rstrip(".")
+    return text[0].lower() + text[1:] if note.mark == "*" and text else text
+
+
+def _add_footnotes(pending: Sequence[tuple[list[Passage], Footnote]], page: Page) -> None:
+    """Add each footnote once, after the text of this page that points to it."""
+    done = []
+    for passages, note in pending:
+        if (id(passages), note) not in done:
+            done.append((id(passages), note))
+            passages.append(Passage((note.line,), page.position, page.printed_page))
+
+
+def _label_country_notes(section: Section, page: Page) -> None:
+    """Label a page's sidebar notes "U.S. models" when all its tables are.
+
+    The CR-V prints its maintenance schedule once for each country, on facing pages.
+    """
+    labels = {p.labels for p in section.passages if p.table and p.position == page.position}
+    if len(labels) != 1:
+        return
+    [label] = labels
+    if any(COUNTRY.match(text) for text in label):
+        section.notes[:] = [
+            replace(note, labels=label)
+            if note.position == page.position and not note.labels
+            else note
+            for note in section.notes
+        ]
 
 
 # --- text -----------------------------------------------------------------------------------
 
 
 def paragraphs(lines: Sequence[Line]) -> list[str]:
-    """Join wrapped lines into paragraphs, keeping list items and steps on their own lines."""
+    """Join wrapped lines into paragraphs, keeping list items and steps on their own lines.
+
+    A line that starts no further right than the list item above it isn't part of that item:
+    "For tire chains:" under a bullet about winter tires.
+    """
     out: list[str] = []
+    item: Line | None = None  # the list item being read
     for line in lines:
         text = " ".join(line.text.split())
-        if out and not ITEM_START.match(text):
-            out[-1] += " " + text
-        else:
+        starts = bool(ITEM_START.match(text))
+        outdented = (
+            item is not None
+            and line.bbox[0] <= item.bbox[0] + 1
+            and line.bbox[1] > item.bbox[1] + 1
+        )
+        if starts or outdented or not out:
             out.append(text)
+            item = line if starts else None
+        else:
+            out[-1] += " " + text
     return out
 
 

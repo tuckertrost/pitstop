@@ -12,6 +12,7 @@ from pathlib import Path
 import pymupdf
 
 from pitstop.ingest.loaders import ManualLoadError
+from pitstop.ingest.loaders.pdf_tables import find_table_areas
 from pitstop.ingest.page_numbers import assign_printed_pages, number_candidates
 from pitstop.ingest.pages import BBox, Bookmark, ImageBlock, Line, Manual, Page, Span, TextBlock
 from pitstop.vehicles import ManualConfig
@@ -19,6 +20,7 @@ from pitstop.vehicles import ManualConfig
 # Text, ligatures and whitespace as the PDF has them, without image bytes (images are
 # listed separately, without their data).
 TEXT_FLAGS = pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES
+LIGHT = 200  # out of 255, in red, green and blue: text meant for a dark background
 
 
 def load(manual: ManualConfig, manuals_dir: Path) -> Manual:
@@ -42,12 +44,13 @@ def read_pdf(
     """Read one PDF into pages numbered from `first_position`.
 
     `tables` also finds where the tables are, which is slow (about 30 seconds for 670 pages).
-    Only their areas are kept: PyMuPDF's own table cells merge side-by-side tables and lump
-    rows together, which in a fuse table could put the wrong rating beside a fuse.
     """
     with _open_pdf(path) as doc:
         raw = [_read_page(page) for page in doc]
-        areas = [_table_areas(page) if tables else () for page in doc]
+        areas = [
+            find_table_areas(page, blocks) if tables else ()
+            for page, (_, _, blocks, _) in zip(doc, raw, strict=True)
+        ]
 
     printed = assign_printed_pages(
         [number_candidates(blocks, height) for _, height, blocks, _ in raw]
@@ -91,10 +94,6 @@ def _read_page(
     return round(page.rect.width, 1), round(page.rect.height, 1), tuple(blocks), images
 
 
-def _table_areas(page: pymupdf.Page) -> tuple[BBox, ...]:
-    return tuple(_bbox(table.bbox) for table in page.find_tables().tables)
-
-
 def _line(raw: dict) -> Line:
     spans = tuple(
         Span(
@@ -102,6 +101,7 @@ def _line(raw: dict) -> Line:
             font=span["font"],
             size=round(span["size"], 1),
             bold=bool(span["flags"] & pymupdf.TEXT_FONT_BOLD),
+            light=all(span["color"] >> shift & 255 >= LIGHT for shift in (0, 8, 16)),
         )
         for span in raw["spans"]
         if span["text"]

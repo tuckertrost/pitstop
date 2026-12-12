@@ -1,5 +1,7 @@
+from dataclasses import replace
+
 from pitstop.ingest.pages import Bookmark, Line, Page, Span, TextBlock
-from pitstop.ingest.structure import build_sections, table_rows
+from pitstop.ingest.structure import build_sections, paragraphs, table_rows
 
 LONG = "Check the pressure of every tire at least once a month, when the tires are cold."
 
@@ -194,10 +196,8 @@ def test_a_label_for_part_of_a_section_stays_in_the_text():
 
     assert outline(build_sections(pages)) == {
         "Map Lights": [
-            "Models with moonroof",
-            LONG,
-            "Models without moonroof",
-            "Push the lens.",
+            f"Models with moonroof\n{LONG}",
+            "Models without moonroof\nPush the lens.",
         ]
     }
 
@@ -351,3 +351,254 @@ def test_stacked_tables_found_as_one_are_split_at_their_headings():
     assert sections["Engine"].passages[0].lines == ("Displacement | 1,498 cm3",)
     assert sections["Engine"].passages[0].table
     assert sections["Fuel"].passages[0].lines == ("Capacity | 14 US gal",)
+
+
+# --- what some text is for ------------------------------------------------------------------
+
+
+def legend_page(position, *blocks, tables=()) -> Page:
+    """A page with "* Not available on all models" in its bottom margin."""
+    footer = line("* Not available on all models", y=400)
+    return replace(page(position, *blocks, tables=tables), margin_lines=(footer,))
+
+
+def test_labels_drawn_last_go_above_the_text_below_them():
+    """The CR-V's tire chains (p. 602): the PDF lists both chains, then all three sizes."""
+    pages = [
+        page(
+            1,
+            line("Winter Tires", y=20, size=13, bold=True),
+            line(LONG, y=40),
+            block(line("Chain TC2111MM", x=41, y=90), line("Chain TC2212MM", x=41, y=120)),
+            line("Models with 235/65R17 tires", x=39, y=68, size=7.5),
+            line("Models with 235/55R19 tires", x=39, y=79, size=7.5),
+            line("Models with 235/60R18 tires", x=39, y=109, size=7.5),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Winter Tires": [
+            LONG,
+            "Models with 235/65R17 tires\nModels with 235/55R19 tires\nChain TC2111MM",
+            "Models with 235/60R18 tires\nChain TC2212MM",
+        ]
+    }
+
+
+def white(text, y) -> Line:
+    """Small white print, as on a dark box."""
+    printed = line(text, y=y, size=7.5)
+    return replace(printed, spans=(replace(printed.spans[0], light=True),))
+
+
+def test_light_small_print_is_a_label_whatever_it_says():
+    label = white("From the cargo area side", y=48)
+    pages = [page(1, line("Seats", y=20, size=13, bold=True), line(LONG, y=60), label)]
+
+    assert outline(build_sections(pages)) == {"Seats": [f"From the cargo area side\n{LONG}"]}
+
+
+def test_a_label_on_two_lines_is_joined():
+    pages = [
+        page(
+            1,
+            line(LONG, y=60),
+            white("Models without", y=38),
+            white("keyless access system", y=48),
+        )
+    ]
+
+    [section] = build_sections(pages)
+    assert section.passages[0].labels == ("Models without keyless access system",)
+
+
+def test_a_label_covers_tables_side_by_side_and_their_sidebar_notes():
+    """The CR-V prints its maintenance codes once for each country (p. 570 and 571)."""
+    pages = [
+        page(
+            1,
+            line("Service Items", y=20, size=13, bold=True),
+            line("U.S. models", y=80, size=7.5),
+            *(
+                line(text, x=x, y=y)
+                for x, y, text in (
+                    (40, 95, "CODE"),
+                    (80, 95, "Main Items"),
+                    (40, 110, "A"),
+                    (80, 110, "Oil"),
+                    (200, 95, "CODE"),
+                    (240, 95, "Sub Items"),
+                    (200, 110, "1"),
+                    (240, 110, "Tires"),
+                )
+            ),
+            line("» Service Items", x=364, y=22, font="Cond"),
+            line("Check the idle speed every 160,000 miles.", x=364, y=40),
+            tables=[(38, 93, 190, 125), (198, 93, 350, 125)],
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Service Items": [
+            "U.S. models\nCODE | Main Items\nA | Oil",
+            "U.S. models\nCODE | Sub Items\n1 | Tires",
+            "U.S. models\nCheck the idle speed every 160,000 miles.",
+        ]
+    }
+
+
+def test_footnotes_go_with_the_table_that_points_to_them():
+    """Two small tables on a page can each have a "*1"."""
+    pages = [
+        legend_page(
+            1,
+            line(LONG, y=40),
+            *(
+                line(text, x=x, y=y)
+                for x, y, text in (
+                    (40, 80, "Fluid"),
+                    (90, 80, "3.9 qt*1"),
+                    (40, 95, "Heater*"),
+                    (90, 95, "15 A"),
+                    (300, 80, "Size"),
+                    (350, 80, "235/65R17*1"),
+                    (300, 95, "Spare"),
+                    (350, 95, "17"),
+                )
+            ),
+            block(line("*1: 2WD models", x=40, y=120), line("*2: Unused.", x=40, y=132)),
+            line("*1: Models with 17 inch wheels", x=300, y=120),
+            tables=[(38, 78, 200, 110), (298, 78, 500, 110)],
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "": [
+            LONG,
+            "Fluid | 3.9 qt*1\nHeater* | 15 A\n*1: 2WD models\n*: Not available on all models",
+            "Size | 235/65R17*1\nSpare | 17\n*1: Models with 17 inch wheels",
+            "*2: Unused.",
+        ]
+    }
+
+
+def test_stars_and_short_footnotes_are_written_out():
+    pages = [
+        legend_page(
+            1,
+            line("Moonroof* or Panoramic Roof*1", y=20, size=13, bold=True),
+            line("Press the button* to open it.", y=40),
+            line("*1: Canadian models only", y=60),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Moonroof (not available on all models) or Panoramic Roof (Canadian models only)": [
+            "Press the button (not available on all models) to open it."
+        ]
+    }
+
+
+def test_a_long_footnote_follows_the_text_that_points_to_it():
+    note = "*1: Models with the keyless access system have a button instead of an ignition switch."
+    pages = [
+        page(
+            1,
+            line("Gauges", y=20, size=13, bold=True),
+            line("Turn the ignition switch to ON*1.", y=40),
+            line("Fuel", y=60, size=13, bold=True),
+            line("Shows the fuel level.", y=80),
+            line(note, y=100),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Gauges": ["Turn the ignition switch to ON*1.", note],
+        "Fuel": ["Shows the fuel level."],
+    }
+
+
+def test_a_repeated_heading_says_which_one_it_is():
+    """The CR-V's two interior fuse boxes (p. 641 and 642) both have a fuse A."""
+    names = ["Fuse Box A", "Circuit protected", "Fuse Box B", "Circuit protected"]
+    blocks = [line("Fuses", y=10, size=13, bold=True)]
+    for i, name in enumerate(names):
+        blocks.append(line(f"■{name}", y=40 + 40 * i, bold=True))
+        blocks.append(line(f"Text {i}.", y=60 + 40 * i))
+
+    assert list(outline(build_sections([page(1, *blocks, line(LONG * 3, y=300))]))) == [
+        "Fuses > Fuse Box A",
+        "Fuses > Fuse Box A > Circuit protected",
+        "Fuses > Fuse Box B",
+        "Fuses > Fuse Box B > Circuit protected",
+    ]
+
+
+def test_text_at_the_top_of_a_column_continues_the_column_before():
+    """The CR-V's voice commands (p. 294), in three columns."""
+    pages = [
+        page(
+            1,
+            line("■Phone Commands", x=37, y=58, bold=True),
+            line("Call by name", x=37, y=80),
+            line("■Radio Commands", x=37, y=200, bold=True),
+            line("Radio tune", x=37, y=220),
+            line("Radio preset", x=300, y=59),
+            line("■iPod Commands", x=300, y=100, bold=True),
+            line("iPod play", x=300, y=120),
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "Phone Commands": ["Call by name"],
+        "Radio Commands": ["Radio tune", "Radio preset"],
+        "iPod Commands": ["iPod play"],
+    }
+
+
+def test_a_square_heading_may_have_a_word_that_isnt_bold():
+    spans = (
+        Span("■", "Body", 9.0, False),
+        Span("iPod", "Italic", 9.0, False),
+        Span(" audio Commands", "Bold", 9.0, True),
+    )
+    heading = replace(line("■iPod audio Commands", y=40), spans=spans)
+
+    assert outline(build_sections([page(1, heading, line(LONG, y=60))])) == {
+        "iPod audio Commands": [LONG]
+    }
+
+
+def test_each_answer_follows_its_question():
+    """The PDF of the CR-V's questions (p. 33) lists every question, then every answer."""
+    pages = [
+        page(
+            1,
+            line("Why is there a beep?", x=69, y=44, bold=True),
+            line("Why does it screech?", x=69, y=100, bold=True),
+            line("A door is open.", x=261, y=42),
+            line("Close it.", x=261, y=60),
+            line("The brake pads are worn.", x=261, y=100),
+            tables=[(60, 90, 500, 130)],
+        )
+    ]
+
+    assert outline(build_sections(pages)) == {
+        "": [
+            "Why is there a beep?",
+            "A door is open.",
+            "Close it.",
+            "Why does it screech?",
+            "The brake pads are worn.",
+        ]
+    }
+
+
+def test_a_line_to_the_left_of_a_list_item_is_not_part_of_it():
+    lines = [
+        line("• Mount the tires to all four", x=37, y=40),
+        line("wheels.", x=46, y=52),
+        line("For tire chains:", x=37, y=64),
+    ]
+
+    assert paragraphs(lines) == ["• Mount the tires to all four wheels.", "For tire chains:"]

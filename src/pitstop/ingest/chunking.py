@@ -6,16 +6,18 @@ the rest, so chunks stay under `MAX_TOKENS`, counted with the model's own tokeni
 including the heading path that is embedded with the text.
 
 Tables and numbered procedures are kept whole when they fit. One that doesn't fit is split
-between rows or steps, and each part of a table repeats its header row.
+between rows or steps. Each part of a table repeats its header row and the footnotes its rows
+point to, and each part of anything printed under a label ("U.S. models") repeats the label.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from pitstop.ingest.structure import ALERT, Passage, Section
+from pitstop.ingest.pieces import ALERT, MARK
+from pitstop.ingest.structure import Passage, Section
 
 MAX_TOKENS = 480  # hard limit, under bge-small's 512
 TARGET_TOKENS = 400  # a chunk is closed once the next piece would take it past this
@@ -52,6 +54,7 @@ class _Line:
     text: str
     position: int
     printed_page: str | None
+    labels: tuple[str, ...] = ()  # the labels it's printed under
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,8 @@ class _Unit:
     lines: tuple[_Line, ...]
     table: bool = False
     procedure: bool = False
+    header: int = 0  # of a table: how many of the first lines are labels and the header row
+    notes: int = 0  # and how many of the last are footnotes
 
 
 def bge_token_counter() -> CountTokens:
@@ -141,7 +146,7 @@ def _units(section: Section) -> list[_Unit]:
 
 
 def _group(passages: Sequence[Passage]) -> list[_Unit]:
-    """Group passages: numbered steps into procedures, warning words with their text."""
+    """Group numbered steps into procedures, and what leads in to some text with that text."""
     units: list[_Unit] = []
     index = 0
     while index < len(passages):
@@ -149,18 +154,24 @@ def _group(passages: Sequence[Passage]) -> list[_Unit]:
         lines = _lines(passage)
         end = index + 1
         if passage.table:
-            units.append(_Unit(lines, table=True))
+            header = len(passage.labels) + min(1, len(passage.lines))
+            units.append(_Unit(lines, table=True, header=header, notes=len(passage.notes)))
         elif _steps(passage):
             end = _procedure_end(passages, index)
             lines = tuple(line for p in passages[index:end] for line in _lines(p))
             units.append(_Unit(lines, procedure=True))
-        elif ALERT.match(passage.text) and end < len(passages) and not passages[end].table:
+        elif _leads_in(passage) and end < len(passages) and not passages[end].table:
             units.append(_Unit(lines + _lines(passages[end])))
             end += 1
         else:
             units.append(_Unit(lines))
         index = end
     return units
+
+
+def _leads_in(passage: Passage) -> bool:
+    """True for a warning word or a question, which mean little without what follows."""
+    return bool(ALERT.match(passage.text)) or passage.lines[-1].endswith("?")
 
 
 def _steps(passage: Passage) -> list[int]:
@@ -175,7 +186,9 @@ def _procedure_end(passages: Sequence[Passage], start: int) -> int:
         if passages[index].table:
             break
         steps = _steps(passages[index])
-        if steps and steps[0] <= last_step:
+        # "2." can come twice, once for each kind of car.
+        other_case = passages[index].labels and steps and steps[0] == last_step
+        if steps and steps[0] <= last_step and not other_case:
             break  # numbering starts again: another procedure
         if steps:
             last_step, end = steps[-1], index + 1
@@ -183,7 +196,10 @@ def _procedure_end(passages: Sequence[Passage], start: int) -> int:
 
 
 def _lines(passage: Passage) -> tuple[_Line, ...]:
-    return tuple(_Line(text, passage.position, passage.printed_page) for text in passage.lines)
+    where = (passage.position, passage.printed_page)
+    labels = [_Line(text, *where) for text in passage.labels]
+    lines = [_Line(text, *where, passage.labels) for text in passage.lines]
+    return (*labels, *lines, *(_Line(text, *where) for text in passage.notes))
 
 
 # --- splitting what doesn't fit -------------------------------------------------------------
@@ -193,36 +209,69 @@ def _fit(unit: _Unit, size: Callable[[Sequence[_Line]], int]) -> list[list[_Line
     """The unit in parts that each fit in a chunk: one part, when it fits whole."""
     if size(unit.lines) <= MAX_TOKENS:
         return [list(unit.lines)]
-    header = [unit.lines[0]] if unit.table and len(unit.lines) > 1 else []
+    if unit.table:
+        return _fit_table(unit, size)
     parts: list[list[_Line]] = []
-    part = list(header)
-    for line in unit.lines[len(header) :]:
-        for piece in _split_line(line, header, size):
-            if len(part) > len(header) and size([*part, piece]) > MAX_TOKENS:
+    part: list[_Line] = []
+    for line in unit.lines:
+        again = [replace(line, text=label, labels=()) for label in line.labels]
+        for piece in _split_line(line, again, size):
+            if part and size([*part, piece]) > MAX_TOKENS:
                 parts.append(part)
-                part = list(header)
+                part = again[:]
             part.append(piece)
     parts.append(part)
     return parts
 
 
+def _fit_table(unit: _Unit, size: Callable[[Sequence[_Line]], int]) -> list[list[_Line]]:
+    end = len(unit.lines) - unit.notes
+    header = list(unit.lines[: unit.header])
+    rows, notes = list(unit.lines[unit.header : end]), list(unit.lines[end:])
+    # Repeating is only worth it while it leaves most of the chunk for the table itself.
+    if size(header) > MAX_TOKENS / 2:
+        header, rows = [], [*header, *rows]
+    if size([*header, *notes]) > MAX_TOKENS / 2:
+        rows, notes = [*rows, *notes], []
+
+    def full(some: Sequence[_Line]) -> list[_Line]:
+        marks = {mark for row in (*header, *some) for mark in MARK.findall(row.text)}
+        return [*header, *some, *(note for note in notes if note.text.split(":")[0] in marks)]
+
+    parts: list[list[_Line]] = []
+    part: list[_Line] = []
+    for row in rows:
+        around = full([row])
+        around.remove(row)
+        for piece in _split_line(row, around, size):
+            if part and size(full([*part, piece])) > MAX_TOKENS:
+                parts.append(full(part))
+                part = []
+            part.append(piece)
+    parts.append(full(part))
+    return parts
+
+
 def _split_line(
-    line: _Line, header: list[_Line], size: Callable[[Sequence[_Line]], int]
+    line: _Line, around: Sequence[_Line], size: Callable[[Sequence[_Line]], int]
 ) -> list[_Line]:
-    """Split a line too long for any chunk, between sentences if possible, else words."""
-    if size([*header, line]) <= MAX_TOKENS:
+    """Split a line too long for a chunk, between sentences if possible, else words.
+
+    `around` is what each of its parts will share a chunk with.
+    """
+    if size([*around, line]) <= MAX_TOKENS:
         return [line]
     for pieces, joiner in ((SENTENCE_END.split(line.text), " "), (line.text.split(), " ")):
         out: list[_Line] = []
         text = ""
         for piece in pieces:
             longer = f"{text}{joiner}{piece}" if text else piece
-            if text and size([*header, _Line(longer, 0, None)]) > MAX_TOKENS:
-                out.append(_Line(text, line.position, line.printed_page))
+            if text and size([*around, _Line(longer, 0, None)]) > MAX_TOKENS:
+                out.append(replace(line, text=text))
                 longer = piece
             text = longer
-        out.append(_Line(text, line.position, line.printed_page))
-        if all(size([*header, part]) <= MAX_TOKENS for part in out):
+        out.append(replace(line, text=text))
+        if all(size([*around, part]) <= MAX_TOKENS for part in out):
             return out
     return out
 
@@ -230,6 +279,8 @@ def _split_line(
 def _overlap(lines: Sequence[_Line], count_tokens: CountTokens) -> list[_Line]:
     """The last sentences of a chunk, repeated at the start of the next one."""
     last = lines[-1]
+    if last.labels:
+        return []  # without its label it would seem to be for every car
     text = ""
     for sentence in reversed(SENTENCE_END.split(last.text)):
         longer = f"{sentence} {text}".strip()

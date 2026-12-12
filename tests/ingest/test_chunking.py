@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from pitstop.ingest import chunking
 from pitstop.ingest.chunk_report import chunk_report, page_label
 from pitstop.ingest.chunking import MAX_TOKENS, DraftChunk, chunk_sections
@@ -149,3 +151,87 @@ def test_pages_without_printed_numbers_are_labelled_as_pdf_pages():
     [chunk] = chunks_of(Passage(("Text.",), 2, None), Passage(("More.",), 3, None))
 
     assert page_label(chunk) == "PDF p. 2-3"
+
+
+def test_a_question_stays_with_its_answer():
+    chunks = chunks_of(
+        text(words(380)), text("Why does it beep?"), text(f"A door is open. {words(40)}")
+    )
+
+    assert [("Why" in c.text, "A door" in c.text) for c in chunks] == [(False, False), (True, True)]
+
+
+# --- labels and footnotes -------------------------------------------------------------------
+
+
+def test_steps_that_differ_by_car_stay_in_one_procedure():
+    without, with_keyless = ("Models without keyless access",), ("Models with keyless access",)
+    chunks = chunks_of(
+        text(f"1. Set the brake. {words(150)}"),
+        replace(text(f"2. Remove the key. {words(100)}"), labels=without),
+        replace(text(f"2. Remove the built-in key. {words(100)}"), labels=with_keyless),
+        replace(text(f"3. Push the key in. {words(60)}"), labels=("All models",)),
+    )
+
+    [chunk] = chunks
+    lines = chunk.text.splitlines()
+    assert [line.split(".")[0] for line in lines] == [
+        "1",
+        *without,
+        "2",
+        *with_keyless,
+        "2",
+        "All models",
+        "3",
+    ]
+
+
+def test_a_split_procedure_repeats_its_label():
+    steps = text(*(f"{i}. {words(90)}" for i in range(1, 11)))
+
+    chunks = chunks_of(replace(steps, labels=("Canadian models",)))
+
+    assert len(chunks) > 1
+    assert all(chunk.text.startswith("Canadian models\n") for chunk in chunks)
+
+
+def test_text_under_a_label_is_never_repeated_without_it():
+    labelled = replace(text(f"Press it. {words(380)}. Hold it."), labels=("U.S. models",))
+
+    _, second = chunks_of(labelled, text(words(100, "next")))
+
+    assert second.text.startswith("next0")
+
+
+def test_each_part_of_a_split_table_has_its_label_header_and_footnotes():
+    rows = [
+        f"{i} | Fuse {i}{'*1' if i == 1 else '*2' if i == 60 else ''} | 10 A" for i in range(99)
+    ]
+    table = replace(
+        text("Circuit | Amps", *rows, table=True),
+        labels=("U.S. models",),
+        notes=("*1: 2WD models", "*2: AWD models"),
+    )
+
+    chunks = chunks_of(table)
+
+    assert len(chunks) > 1
+    assert all(c.text.startswith("U.S. models\nCircuit | Amps\n") for c in chunks)
+    assert all(c.token_count <= MAX_TOKENS for c in chunks)
+    for chunk in chunks:
+        assert ("*1: 2WD models" in chunk.text) == ("Fuse 1*1" in chunk.text)
+        assert ("*2: AWD models" in chunk.text) == ("Fuse 60*2" in chunk.text)
+
+
+def test_no_table_passes_the_limit_however_long_its_header_or_footnotes():
+    table = replace(
+        text(words(700, "head"), words(90, "row"), f"{words(600, 'long')}*1", table=True),
+        labels=("U.S. models",),
+        notes=(f"*1: {words(600, 'note')}",),
+    )
+
+    chunks = chunks_of(table)
+
+    assert max(chunk.token_count for chunk in chunks) <= MAX_TOKENS
+    everything = " ".join(chunk.text for chunk in chunks)
+    assert all(f"{w}{n}" in everything for w, n in (("head", 699), ("long", 599), ("note", 599)))

@@ -25,6 +25,7 @@ class Span:
     font: str
     size: float
     bold: bool
+    light: bool = False  # white or nearly, as on a dark label
 
 
 @dataclass(frozen=True)
