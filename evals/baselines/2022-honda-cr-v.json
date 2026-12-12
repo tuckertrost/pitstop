@@ -1,13 +1,14 @@
 {
   "vehicle_id": "2022-honda-cr-v",
   "details": {
-    "Run": "2026-12-11 23:27:51",
+    "Run": "2026-12-11 23:56:55",
     "Vehicles": "2022-honda-cr-v",
     "Embedding model": "BAAI/bge-small-en-v1.5 (384 dimensions, fastembed)",
     "Results checked per question": "20",
-    "Database": "83e1d4e5fe3c",
-    "Questions": "96910d234fb6",
-    "Code": "264a235"
+    "Database": "c941ff0f20c5",
+    "Questions": "26c1825eda9f",
+    "Code": "acb10e640f4e",
+    "Commit": "87741b0"
   },
   "questions": {
     "crv-001": {
@@ -26,7 +27,7 @@
       "passage_rank": 1
     },
     "crv-004": {
-      "fingerprint": "44ab8d48eb1f",
+      "fingerprint": "04ded8206149",
       "page_rank": 1,
       "passage_rank": 1
     },
@@ -76,7 +77,7 @@
       "passage_rank": 11
     },
     "crv-014": {
-      "fingerprint": "ed83ebec49fb",
+      "fingerprint": "90ef28c6fe8f",
       "page_rank": 1,
       "passage_rank": 1
     },
@@ -86,7 +87,7 @@
       "passage_rank": 2
     },
     "crv-016": {
-      "fingerprint": "ca75ee63d160",
+      "fingerprint": "30babeeeac21",
       "page_rank": 1,
       "passage_rank": 4
     },
@@ -96,22 +97,22 @@
       "passage_rank": 8
     },
     "crv-018": {
-      "fingerprint": "a050356d30fa",
+      "fingerprint": "9d199727d162",
       "page_rank": 2,
       "passage_rank": 2
     },
     "crv-019": {
-      "fingerprint": "803e9367f5cc",
+      "fingerprint": "b3600efb0d0b",
       "page_rank": 3,
       "passage_rank": 12
     },
     "crv-020": {
-      "fingerprint": "563f5cb694e4",
+      "fingerprint": "0a5edb24d2e4",
       "page_rank": null,
       "passage_rank": null
     },
     "crv-021": {
-      "fingerprint": "dea1f09eb2df",
+      "fingerprint": "9bac06b1e5d5",
       "page_rank": null,
       "passage_rank": null
     },
