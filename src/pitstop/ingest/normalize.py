@@ -6,8 +6,8 @@ In order, cleaning:
 2. drops contents and index pages, found by their bookmarks and by pages whose lines mostly
    point to other pages (index entries with dot leaders, "Child Safety P. 66");
 3. takes out running headers, footers, page numbers and side tabs: margin text that repeats
-   on many pages, or margin text in a style that does (a breadcrumb header changes its
-   words but not its size);
+   on many pages, or margin text standing apart from the page's text in a style, or behind a
+   symbol, that does (a breadcrumb header changes its words but not its size);
 4. translates symbol fonts, whose icons read as stray letters (see `glyphs.py`);
 5. drops pages left blank, or saying they are intentionally blank;
 6. drops pages that look like another language;
@@ -151,40 +151,74 @@ def clean_manual(manual: Manual, skip_pages: Iterable[tuple[str, int]] = ()) -> 
 class _Running:
     texts: frozenset[tuple[str, str]]  # (margin, text with digits as '#')
     styles: frozenset[tuple[str, float, bool]]  # (margin, size, bold)
+    leads: frozenset[tuple[str, str, str]]  # (margin, font, symbol) that starts a line
     title_size: float  # margin lines at least this big are titles, never running text
 
 
 def _running_margin_text(pages: Sequence[Page]) -> _Running:
     texts: dict[tuple[str, str], set[int]] = defaultdict(set)
     styles: dict[tuple[str, float, bool], set[int]] = defaultdict(set)
+    leads: dict[tuple[str, str, str], set[int]] = defaultdict(set)
     for page, margin, line in _margin_lines(pages):
         texts[(margin, _pattern(line))].add(page.position)
         styles[_style(margin, line)].add(page.position)
+        leads[_lead(margin, line)].add(page.position)
     count = len(pages)
     min_text = max(MIN_REPEATS, TEXT_SHARE * count)
     min_style = max(MIN_REPEATS, STYLE_SHARE * count)
     return _Running(
         texts=frozenset(key for key, found in texts.items() if len(found) >= min_text),
         styles=frozenset(key for key, found in styles.items() if len(found) >= min_style),
+        leads=frozenset(
+            key
+            for key, found in leads.items()
+            if len(found) >= min_style and key[1] in GLYPHS and key[2]
+        ),
         title_size=_body_size(pages) * TITLE_SIZE,
     )
 
 
-def _is_running(margin: str | None, line: Line, running: _Running) -> bool:
-    if margin is None or _line_size(line) >= running.title_size:
+def _running_lines(page: Page, running: _Running) -> list[tuple[str, Line]]:
+    """The page's running lines, each with its margin."""
+    margins = [(line, margin_of(line, page)) for block in page.text_blocks for line in block.lines]
+    found = []
+    for line, margin in margins:
+        if margin is None or _line_size(line) >= running.title_size:
+            continue
+        alike = _style(margin, line) in running.styles or _lead(margin, line) in running.leads
+        if (margin, _pattern(line)) in running.texts or (
+            alike and not _part_of_the_text(line, margin, margins)
+        ):
+            found.append((margin, line))
+    return found
+
+
+def _part_of_the_text(line: Line, margin: str, margins: Sequence[tuple[Line, str | None]]) -> bool:
+    """True when a line in the top or bottom margin runs on into the page's text.
+
+    On a full page the text itself reaches into the margins.
+    """
+    if margin not in ("top", "bottom"):
         return False
-    return (margin, _pattern(line)) in running.texts or _style(margin, line) in running.styles
+    reached = [line]
+    for current in reached:
+        x0, y0, x1, y1 = current.bbox
+        for other, where in margins:
+            ox0, oy0, ox1, oy1 = other.bbox
+            if other.vertical or other in reached or ox0 >= x1 or ox1 <= x0:
+                continue
+            if max(oy0 - y1, y0 - oy1) < (y1 - y0) * 0.75:
+                if where is None:
+                    return True
+                reached.append(other)
+    return False
 
 
 def _remove_margin_text(page: Page, running: _Running) -> Page:
-    blocks, removed = [], []
+    removed = [line for _, line in _running_lines(page, running)]
+    blocks = []
     for block in page.text_blocks:
-        lines = []
-        for line in block.lines:
-            if _is_running(margin_of(line, page), line, running):
-                removed.append(line)
-            else:
-                lines.append(line)
+        lines = [line for line in block.lines if line not in removed]
         if lines:
             blocks.append(_with_lines(block, lines) if len(lines) < len(block.lines) else block)
     return replace(page, text_blocks=tuple(blocks), margin_lines=page.margin_lines + tuple(removed))
@@ -192,9 +226,10 @@ def _remove_margin_text(page: Page, running: _Running) -> Page:
 
 def _margin_summary(pages: Sequence[Page], running: _Running) -> tuple[MarginText, ...]:
     found: dict[tuple[str, str], set[int]] = defaultdict(set)
-    for page, margin, line in _margin_lines(pages):
-        if _is_running(margin, line, running):
-            found[(margin, _pattern(line))].add(page.position)
+    for page in pages:
+        for margin, line in _running_lines(page, running):
+            if line.text.strip():
+                found[(margin, _pattern(line))].add(page.position)
     return tuple(
         sorted(
             (MarginText(margin, text, len(where)) for (margin, text), where in found.items()),
@@ -219,6 +254,10 @@ def _pattern(line: Line) -> str:
 def _style(margin: str, line: Line) -> tuple[str, float, bool]:
     span = max(line.spans, key=lambda s: len(s.text.strip()))
     return (margin, span.size, span.bold)
+
+
+def _lead(margin: str, line: Line) -> tuple[str, str, str]:
+    return (margin, line.spans[0].font, line.spans[0].text.strip())
 
 
 def _line_size(line: Line) -> float:

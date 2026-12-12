@@ -1,5 +1,10 @@
-from pitstop.ingest.layout import is_pointer_page, looks_non_english, margin_of
-from pitstop.ingest.pages import Line, Page, Span, TextBlock
+from pitstop.ingest.layout import (
+    contents_and_index,
+    is_pointer_page,
+    looks_non_english,
+    margin_of,
+)
+from pitstop.ingest.pages import Bookmark, Line, Page, Span, TextBlock
 
 
 def page_of(*lines: str) -> Page:
@@ -81,3 +86,20 @@ def test_english_text_and_lists_look_english():
 
     assert not looks_non_english(english)
     assert not looks_non_english(index_list)
+
+
+def test_trim_levels_and_numbers_are_not_french():
+    """ "LE" and "SE" are Toyota trims, and fuse lists are full of "No. 1"."""
+    fuses = "\n".join(f"NO.{i} no. {i} LE SE 10A" for i in range(20))
+
+    assert not looks_non_english(fuses)
+
+
+def test_a_contents_bookmark_holding_every_chapter_skips_only_the_contents():
+    bookmarks = [
+        Bookmark(1, "Table of Contents", 1),
+        Bookmark(2, "Safety", 4),
+        Bookmark(2, "Index", 90),
+    ]
+
+    assert contents_and_index(bookmarks, 100) == (("Table of Contents", 1, 3), ("Index", 90, 100))

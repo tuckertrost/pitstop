@@ -5,6 +5,9 @@ figure label or a part number. A candidate is accepted when a nearby page agrees
 that is when the page before has n - 1, the page after has n + 1, or the same two pages
 away. Numbering that restarts (as split manuals may do) still works, because only
 neighbours are compared.
+
+Two candidates can both pass: a step number at the top of three pages in a row also counts
+up. The one that more of the nearby pages agree with wins.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from collections.abc import Sequence
 from pitstop.ingest.pages import TextBlock
 
 NUMBER = re.compile(r"^\d{1,4}$")
+NEAR = 5  # pages to each side that are counted when two candidates compete
 MARGIN_SHARE = 0.12  # a page number sits within this share of the page height from an edge
 
 
@@ -38,15 +42,17 @@ def assign_printed_pages(candidates: Sequence[set[int]]) -> list[str | None]:
 
     `candidates[i]` holds the candidates of the i-th page, in reading order.
     """
+
+    def agreeing(index: int, number: int, reach: int) -> int:
+        return sum(
+            number + step in candidates[index + step]
+            for step in range(-reach, reach + 1)
+            if step and 0 <= index + step < len(candidates)
+        )
+
     printed: list[str | None] = []
     for index, numbers in enumerate(candidates):
-        chosen = None
-        for number in sorted(numbers):
-            if any(
-                0 <= index + step < len(candidates) and number + step in candidates[index + step]
-                for step in (-1, 1, -2, 2)
-            ):
-                chosen = str(number)
-                break
-        printed.append(chosen)
+        likely = [number for number in sorted(numbers) if agreeing(index, number, 2)]
+        best = max(likely, key=lambda number: agreeing(index, number, NEAR), default=None)
+        printed.append(None if best is None else str(best))
     return printed

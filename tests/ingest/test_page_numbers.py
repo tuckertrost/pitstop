@@ -51,3 +51,10 @@ def test_the_candidate_that_fits_the_sequence_wins():
 
 def test_numbering_that_restarts_is_followed():
     assert assign_printed_pages([{98}, {99}, {1}, {2}]) == ["98", "99", "1", "2"]
+
+
+def test_the_number_more_pages_agree_with_wins():
+    """Step numbers at the top of a few pages in a row also count up."""
+    candidates = [{n} for n in range(297, 301)] + [{1, 301}, {2, 302}, {3, 303}, {304}]
+
+    assert assign_printed_pages(candidates) == [str(n) for n in range(297, 305)]

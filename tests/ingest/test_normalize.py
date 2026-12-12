@@ -358,3 +358,26 @@ def test_kept_pages_keep_position_and_printed_number():
     result = clean_manual(manual(*pages))
 
     assert [(p.position, p.printed_page) for p in result.pages] == [(1, "11"), (2, "12"), (3, "13")]
+
+
+def test_text_that_fills_the_page_is_not_a_running_header():
+    """Full pages put body text in the margins, in the same style on every page."""
+
+    def full_page(n: int) -> Page:
+        word = chr(ord("a") + n) * 3  # so that no line repeats on another page
+        lines = [f"{word} {chr(ord('a') + i % 26)} the tires" for i in range(33)]
+        return page(n, *(block(text, at=(37, 12 + 12 * i)) for i, text in enumerate(lines)))
+
+    result = clean_manual(manual(*map(full_page, range(1, 21))))
+
+    assert {len(p.text.splitlines()) for p in result.pages} == {33}
+
+
+def test_a_breadcrumb_shrunk_to_fit_is_removed_by_its_symbol():
+    def crumb(n: int) -> TextBlock:
+        arrow = span("uu", font="HONDACommon", size=7.5)
+        return block([arrow, span(f"Section {n}", size=7.2 if n == 3 else 7.5)], at=(37, 13))
+
+    result = clean_manual(manual(*(page(n, crumb(n), block(BODY)) for n in range(1, 11))))
+
+    assert [p.text for p in result.pages] == [BODY] * 10

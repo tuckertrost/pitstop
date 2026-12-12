@@ -44,6 +44,7 @@ OTHER = (
     - ENGLISH
 )
 MIN_OTHER_WORDS = 5
+MIN_DIFFERENT_WORDS = 3  # a list can repeat one of them, such as "no"
 
 
 def margin_of(line: Line, page: Page) -> str | None:
@@ -72,12 +73,17 @@ def looks_non_english(text: str) -> bool:
     """True when the text has more common French or Spanish words than English ones.
 
     Comparing languages, not only counting English words, keeps lists (an index, a fuse
-    table) from being flagged just because they have few English words.
+    table) from being flagged just because they have few English words. Capitals don't count
+    as French or Spanish: "LE" and "SE" are trim levels, and "No." is a number.
     """
-    words = [word.lower() for word in WORD.findall(text)]
-    english = sum(1 for word in words if word in ENGLISH)
-    other = sum(1 for word in words if word in OTHER)
-    return other >= MIN_OTHER_WORDS and other > english
+    words = WORD.findall(text)
+    english = sum(1 for word in words if word.lower() in ENGLISH)
+    other = [word for word in words if word in OTHER]
+    return (
+        len(other) >= MIN_OTHER_WORDS
+        and len(set(other)) >= MIN_DIFFERENT_WORDS
+        and len(other) > english
+    )
 
 
 def contents_and_index(
@@ -85,13 +91,15 @@ def contents_and_index(
 ) -> tuple[tuple[str, int, int], ...]:
     """Bookmarked contents and index sections, as (title, first page, last page).
 
-    A section runs until the next bookmark at the same or a higher level.
+    A section runs until the next bookmark that points further on, whatever its level: a
+    "Table of Contents" bookmark can hold every chapter of the manual. Later pages of a long
+    index are still found by what's on them (`is_pointer_page`).
     """
     sections = []
     for index, mark in enumerate(bookmarks):
         if not CONTENTS_OR_INDEX.match(mark.title):
             continue
-        following = [b.position for b in bookmarks[index + 1 :] if b.level <= mark.level]
+        following = [b.position for b in bookmarks[index + 1 :] if b.position > mark.position]
         last = (following[0] - 1) if following else page_count
         sections.append((mark.title.strip(), mark.position, max(mark.position, last)))
     return tuple(sections)
