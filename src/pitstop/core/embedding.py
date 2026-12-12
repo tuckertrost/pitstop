@@ -34,6 +34,9 @@ class FastEmbedder:
 
     The model is loaded on first use, which keeps app startup fast. The first load ever
     downloads it into `cache_dir` (about 65 MB for bge-small).
+
+    fastembed's bge-small keeps its weights at half precision. On the CR-V gold questions it
+    ranked every answer the same as the full model, which is twice the size.
     """
 
     def __init__(self, model_name: str, cache_dir: Path) -> None:
