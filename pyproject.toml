@@ -5,8 +5,10 @@ description = "Answers questions about a specific car from its owner's manual an
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastembed>=0.9.1",
     "httpx>=0.29.0",
     "pyyaml>=6.0.4",
+    "sqlite-vec>=0.1.9",
 ]
 
 [project.scripts]

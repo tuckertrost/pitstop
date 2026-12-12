@@ -64,6 +64,15 @@ To also split it into chunks, the pieces of text that search will find, and list
 uv run pitstop-ingest chunks --vehicles 2022-honda-cr-v
 ```
 
+To build the database, `data/pitstop.db`, run `build`. It does both steps above, then turns
+each chunk into an embedding and stores it. It takes about a minute, and the first run
+downloads the embedding model (about 65 MB) to `data/models`. Running it again replaces that
+vehicle's data:
+
+```bash
+uv run pitstop-ingest build --vehicles 2022-honda-cr-v
+```
+
 If the cleaning report lists unrecognised symbols, look them up on the page and add them to
 `src/pitstop/ingest/glyphs.py`.
 

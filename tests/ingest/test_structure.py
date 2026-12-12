@@ -64,6 +64,30 @@ def test_a_path_carries_onto_the_next_page_and_ends_with_the_chapter():
     }
 
 
+def test_a_heading_that_comes_up_again_starts_a_new_section():
+    """Two chapters for different equipment can have the same headings."""
+    pages = [
+        page(
+            number,
+            line("Audio System", y=20, size=14, bold=True),
+            line("Phone Setup", y=40, size=13, bold=True),
+            line(f"Steps for system {number}. {LONG}", y=60),
+            line("» Phone Setup", x=364, y=40, font="Cond"),
+            line(f"Note for system {number}.", x=364, y=60),
+        )
+        for number in (1, 2)
+    ]
+
+    first, second = build_sections(pages)
+
+    assert first.path == second.path == ("Audio System", "Phone Setup")
+    assert [p.text for p in first.all_passages] == [
+        f"Steps for system 1. {LONG}",
+        "Note for system 1.",
+    ]
+    assert {p.position for p in second.all_passages} == {2}
+
+
 def test_a_heading_shrunk_to_fit_stays_on_its_level():
     headings = [line(f"Topic {n}", y=20, size=13, bold=True) for n in range(10)]
     pages = [page(n + 1, h, line(LONG, y=40)) for n, h in enumerate(headings)]

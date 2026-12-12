@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from pitstop.ingest.chunking import Chunk
+from pitstop.ingest.chunking import DraftChunk
 
 SIZES = (50, 100, 200, 300, 400)
 
 
-def chunk_report(chunks: Sequence[Chunk], vehicle_id: str) -> str:
+def chunk_report(chunks: Sequence[DraftChunk], vehicle_id: str) -> str:
     out = [f"# Chunks: {vehicle_id}", ""]
     if not chunks:
         return "\n".join([*out, "No chunks."]) + "\n"
@@ -41,7 +41,7 @@ def chunk_report(chunks: Sequence[Chunk], vehicle_id: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def page_label(chunk: Chunk) -> str:
+def page_label(chunk: DraftChunk) -> str:
     """The pages as owners see them, or PDF pages where none is printed."""
     if chunk.printed_start is None or chunk.printed_end is None:
         first, last, prefix = chunk.position_start, chunk.position_end, "PDF p."

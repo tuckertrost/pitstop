@@ -2,9 +2,11 @@ import io
 from textwrap import dedent
 
 import pytest
+from fakes import FakeEmbedder
 from pdf_builder import Text, build_pdf, manual_page
 
 from pitstop.config import Settings
+from pitstop.core.sqlite_store import SqliteStore
 from pitstop.ingest.cli import main
 
 VEHICLES = """
@@ -102,3 +104,43 @@ def test_chunks_writes_both_reports(settings):
     assert "2022-honda-cr-v: 1 chunks." in out.getvalue()
     assert "Check the tire pressure once a month" in report.read_text()
     assert (settings.data_dir / "reports" / "2022-honda-cr-v-cleaning.md").exists()
+
+
+def build(settings, embedder, out=None) -> int:
+    return main(
+        ["build"],
+        settings=settings,
+        out=out or io.StringIO(),
+        make_counter=lambda: lambda text: len(text.split()),
+        embedder=embedder,
+    )
+
+
+def test_build_stores_the_manual_and_can_be_run_again(settings):
+    out = io.StringIO()
+    embedder = FakeEmbedder()
+
+    assert build(settings, embedder, out) == 0
+    assert build(settings, embedder) == 0  # replaces, doesn't add
+
+    assert "2022-honda-cr-v: embedded and stored" in out.getvalue()
+    with SqliteStore.open(settings.db_path) as store:
+        [vehicle] = store.list_vehicles()
+        [result] = store.keyword_search("2022-honda-cr-v", "tire pressure", 5)
+    assert (vehicle.year, vehicle.make, vehicle.model) == (2022, "Honda", "CR-V")
+    assert result.chunk.page_start == 1
+    assert result.chunk.source_file == "honda-2022-cr-v/owners-manual.pdf"
+    # What's embedded starts with the heading path.
+    assert embedder.texts[0].startswith(result.chunk.heading_path)
+
+
+def test_build_with_another_model_fails_before_the_slow_work(settings, capsys):
+    build(settings, FakeEmbedder())
+    other = FakeEmbedder(model="other-model")
+
+    with pytest.raises(SystemExit) as exit_info:
+        build(settings, other)
+
+    assert exit_info.value.code == 2
+    assert "Delete it and build every vehicle again" in capsys.readouterr().err
+    assert other.texts == []

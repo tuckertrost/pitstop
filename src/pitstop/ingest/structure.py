@@ -82,13 +82,24 @@ class _Piece:
 
 
 def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) -> list[Section]:
-    """Split cleaned pages into sections, in reading order."""
+    """Split cleaned pages into sections, in reading order.
+
+    Every heading starts a section, even one whose path was seen before. A manual can have
+    near-identical chapters for different equipment (the CR-V's two audio systems), and their
+    instructions must not be mixed.
+    """
     body_size, body_font = _body_style(pages)
     chapters = sorted((b.position, _plain(b.title)) for b in bookmarks if b.level == 1)
-    sections: dict[tuple[str, ...], Section] = {}
+    sections: list[Section] = []
+    latest: dict[tuple[str, ...], Section] = {}  # the newest section with each path
     stack: list[tuple[float, str]] = []  # the open headings, largest first
     chapter: str | None = None
-    opened: dict[tuple[str, ...], Page] = {}  # the page each heading is on
+    opened: list[tuple[Section, Page]] = []  # each heading's section, and the page it's on
+
+    def start(path: tuple[str, ...]) -> Section:
+        latest[path] = section = Section(path)
+        sections.append(section)
+        return section
 
     split = [_pieces(page, body_size, body_font) for page in pages]
     levels = _heading_levels(split)
@@ -107,9 +118,7 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
                 stack.pop()
             stack.append((level, _plain(piece.text)))
             path = _path(chapter, stack)
-            if path not in sections:
-                sections[path] = Section(path)
-                opened[path] = page
+            opened.append((start(path), page))
             anchors.append((piece, path, False))
         known = [carried, *(path for _, path, _ in anchors)]
         for piece in pieces:
@@ -125,7 +134,7 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
                 parts = _split_table(piece, anchor, anchors)
             for anchor, lines in parts:
                 path, is_note = (anchor[1], anchor[2]) if anchor else (carried, False)
-                section = sections.setdefault(path, Section(path))
+                section = latest.get(path) or start(path)
                 _add(
                     section.notes if is_note else section.passages,
                     Passage(
@@ -138,11 +147,11 @@ def build_sections(pages: Sequence[Page], bookmarks: Sequence[Bookmark] = ()) ->
 
     # A heading with nothing under it can be the information itself ("Fuel tank capacity:
     # 14 US gal"), so its words become its text.
-    parents = {path[:depth] for path in sections for depth in range(1, len(path))}
-    for path, page in opened.items():
-        if not sections[path].all_passages and path not in parents:
-            sections[path].passages.append(Passage((path[-1],), page.position, page.printed_page))
-    return [section for section in sections.values() if section.all_passages]
+    parents = {s.path[:depth] for s in sections for depth in range(1, len(s.path))}
+    for section, page in opened:
+        if not section.all_passages and section.path not in parents:
+            section.passages.append(Passage((section.path[-1],), page.position, page.printed_page))
+    return [section for section in sections if section.all_passages]
 
 
 # --- splitting a page into headings and text ------------------------------------------------

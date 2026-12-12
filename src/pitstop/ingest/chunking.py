@@ -29,7 +29,9 @@ CountTokens = Callable[[str], int]
 
 
 @dataclass(frozen=True)
-class Chunk:
+class DraftChunk:
+    """A chunk as cut from the manual. `build.py` gives it its ID and vehicle for storage."""
+
     heading_path: tuple[str, ...]
     kind: str  # "text" or "table"
     text: str
@@ -75,15 +77,15 @@ def with_heading(path: Sequence[str], text: str) -> str:
     return f"{' > '.join(path)}\n{text}" if path else text
 
 
-def chunk_sections(sections: Sequence[Section], count_tokens: CountTokens) -> list[Chunk]:
+def chunk_sections(sections: Sequence[Section], count_tokens: CountTokens) -> list[DraftChunk]:
     return [chunk for section in sections for chunk in _chunk_section(section, count_tokens)]
 
 
-def _chunk_section(section: Section, count_tokens: CountTokens) -> list[Chunk]:
+def _chunk_section(section: Section, count_tokens: CountTokens) -> list[DraftChunk]:
     def size(lines: Sequence[_Line]) -> int:
         return count_tokens(with_heading(section.path, "\n".join(line.text for line in lines)))
 
-    chunks: list[Chunk] = []
+    chunks: list[DraftChunk] = []
     current: list[_Line] = []
     fresh = 0  # lines in `current` that aren't overlap from the chunk before
 
@@ -111,10 +113,12 @@ def _chunk_section(section: Section, count_tokens: CountTokens) -> list[Chunk]:
     return chunks
 
 
-def _make_chunk(path: tuple[str, ...], kind: str, lines: Sequence[_Line], tokens: int) -> Chunk:
+def _make_chunk(
+    path: tuple[str, ...], kind: str, lines: Sequence[_Line], tokens: int
+) -> DraftChunk:
     first = min(lines, key=lambda line: line.position)
     last = max(lines, key=lambda line: line.position)
-    return Chunk(
+    return DraftChunk(
         heading_path=path,
         kind=kind,
         text="\n".join(line.text for line in lines),

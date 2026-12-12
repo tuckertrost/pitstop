@@ -1,6 +1,6 @@
 from pitstop.ingest import chunking
 from pitstop.ingest.chunk_report import chunk_report, page_label
-from pitstop.ingest.chunking import MAX_TOKENS, Chunk, chunk_sections
+from pitstop.ingest.chunking import MAX_TOKENS, DraftChunk, chunk_sections
 from pitstop.ingest.structure import Passage, Section
 
 PATH = ("Maintenance", "Tires")
@@ -19,7 +19,7 @@ def text(*lines: str, page: int = 1, table: bool = False) -> Passage:
     return Passage(tuple(lines), page, str(page + 10), table)
 
 
-def chunks_of(*passages: Passage, notes=()) -> list[Chunk]:
+def chunks_of(*passages: Passage, notes=()) -> list[DraftChunk]:
     return chunk_sections([Section(PATH, list(passages), list(notes))], count)
 
 

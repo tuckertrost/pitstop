@@ -88,6 +88,9 @@ def test_crv_chunks(crv):
     chunks = chunk_sections(build_sections(result.pages, manual.bookmarks), bge_token_counter())
 
     assert max(chunk.token_count for chunk in chunks) <= MAX_TOKENS
+    # The manual has a chapter for each of two audio systems, with the same headings (p. 246
+    # and p. 267). Mixing them would give chunks that span both.
+    assert max(chunk.position_end - chunk.position_start for chunk in chunks) < 6
     # Every word on the kept pages is in a chunk or a heading path.
     words = Counter(w for page in result.pages for w in _words(page.text))
     found = Counter(w for chunk in chunks for w in _words(chunk.text))
