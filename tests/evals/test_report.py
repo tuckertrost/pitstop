@@ -65,6 +65,17 @@ def test_leaks_count_for_every_question_also_ones_to_decline():
     assert summarize(leaky).leaked == 1
 
 
+def test_a_leak_in_any_search_is_reported():
+    """Merging the two searches can push a leaked result out of the combined top 20."""
+    words = RetrievalRun("words", (result(1, "fact", 1, 1, vehicle_id="other"),))
+
+    text = format_summary([RUN, words], {})
+
+    assert "- Results from another car, in all searches: 1." in text
+    assert "**Results from another car in the words search: 1.**" in text
+    assert "in the combined search" not in text
+
+
 def test_a_run_with_nothing_to_score_is_refused():
     with pytest.raises(ValueError, match="none of the questions has an answer"):
         summarize(RetrievalRun("combined", (result(1, "unanswerable", None, None),)))
@@ -78,6 +89,8 @@ def test_the_summary_shows_scores_and_names_the_misses():
     assert "5 questions: 4 scored, 1 to decline" in text
     assert "- Right page in the top 5: 3 of 4 (75%). Target 85%: NOT met." in text
     assert "- Right passage in the top 5: 2 of 4 (50%)." in text
+    assert "- MRR: 0.62 by page, 0.42 by passage" in text
+    assert "- Results from another car, in all searches: 0." in text
     assert "| fact | 2 | 2 | 1 | 0.58 |" in text
     assert "| words | 2 | 0 | 0 | 0.00 |" in text
     assert "**crv-002: Question 2?**" in text
@@ -95,6 +108,14 @@ def test_the_target_is_reported_as_met():
     assert "## Misses: no right passage in the top 5\n\nNone.\n" in text
 
 
+def test_leaks_are_saved(tmp_path):
+    leaky = RetrievalRun("words", (result(1, "fact", 1, 1, vehicle_id="other"),))
+
+    _, results = write_run(tmp_path / "1", [leaky], {})
+
+    assert json.loads(results.read_text())["leaked"] == 1
+
+
 def test_a_run_is_saved_with_every_question(tmp_path):
     summary, results = write_run(tmp_path / "runs" / "1", [RUN], {})
 
@@ -103,6 +124,7 @@ def test_a_run_is_saved_with_every_question(tmp_path):
     assert [row["id"] for row in rows] == [f"crv-{n:03}" for n in range(1, 6)]
     assert (rows[1]["method"], rows[1]["page_rank"], rows[1]["passage_rank"]) == ("combined", 2, 6)
     assert rows[1]["results"] == [{"chunk_id": "c1", "pages": "p. 641-642", "score": 0.5}]
+    assert (rows[1]["vehicle_id"], rows[1]["leaked"]) == (CRV, 0)
     assert rows[4]["page_rank"] is None
     # Manual text is copyrighted, and a run may be shared.
     assert "Text." not in results.read_text() + summary.read_text()

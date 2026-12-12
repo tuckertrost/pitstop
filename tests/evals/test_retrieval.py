@@ -1,4 +1,5 @@
 import itertools
+from dataclasses import replace
 
 import pytest
 from fakes import FakeEmbedder
@@ -36,6 +37,16 @@ def test_the_methods_really_search_differently(store):
 
     assert [r.chunk.page_start for r in words.results] == [606]
     assert len(meaning.results) == 4
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_each_method_returns_results_down_to_the_depth(store, monkeypatch, method):
+    every_chunk = replace(PRESSURE, question="tire fuse oil battery")
+    monkeypatch.setattr("pitstop.evals.retrieval.DEPTH", 3)
+
+    [result] = run_retrieval(store, FakeEmbedder(), [every_chunk], method).results
+
+    assert len(result.results) == 3
 
 
 def test_an_unknown_method_is_refused(store):

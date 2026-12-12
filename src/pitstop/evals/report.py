@@ -22,6 +22,10 @@ from pitstop.evals.retrieval import DEPTH, QuestionResult, RetrievalRun
 TARGET = 0.85  # the spec's goal for recall@5 by page
 SHOWN_FOR_A_MISS = 3
 
+# Details that can change the scores, so a comparison says when they differ. Changed questions
+# aren't here: those are left out of the comparison one by one, and listed.
+CAN_CHANGE_SCORES = ("Embedding model", "Results checked per question", "Database", "Code")
+
 
 @dataclass(frozen=True)
 class Scores:
@@ -88,18 +92,24 @@ def format_summary(
         f"- Right passage in the top {TOP}: {_share(main.overall, main.overall.passage_recall)}.",
         f"- MRR: {main.overall.page_mrr:.2f} by page, {main.overall.passage_mrr:.2f} by passage "
         "(1.00 means always first).",
-        f"- Results from another car: {main.leaked}.",
+        f"- Results from another car, in all searches: {sum(s.leaked for s in summaries)}.",
         f"- Time per search: {main.median_seconds * 1000:.0f} ms typical, "
         f"{main.slowest_seconds * 1000:.0f} ms slowest.",
         "",
         *(line for comparison in comparisons for line in _comparison(comparison, details)),
         "## By type of question",
         "",
-        *_table("Type", list(main.by_type.items())),
+        *_table("Type", main.by_type),
         "",
         "## By search method",
         "",
-        *_table("Method", [(s.method, s.overall) for s in summaries]),
+        *_table("Method", {s.method: s.overall for s in summaries}),
+        *(
+            line
+            for s in summaries
+            if s.leaked
+            for line in ("", f"**Results from another car in the {s.method} search: {s.leaked}.**")
+        ),
         "",
         f"## Misses: no right passage in the top {TOP}",
         "",
@@ -142,10 +152,10 @@ def _share(scores: Scores, recall: float) -> str:
     return f"{round(recall * scores.count)} of {scores.count} ({recall:.0%})"
 
 
-def _table(name: str, rows: Sequence[tuple[str, Scores]]) -> Iterator[str]:
+def _table(name: str, rows: Mapping[str, Scores]) -> Iterator[str]:
     yield f"| {name} | Questions | Page in top {TOP} | Passage in top {TOP} | Passage MRR |"
     yield "| --- | --- | --- | --- | --- |"
-    for label, s in rows:
+    for label, s in rows.items():
         in_top = [round(recall * s.count) for recall in (s.page_recall, s.passage_recall)]
         yield f"| {label} | {s.count} | {in_top[0]} | {in_top[1]} | {s.passage_mrr:.2f} |"
 
@@ -158,7 +168,7 @@ def _misses(misses: Sequence[QuestionResult]) -> Iterator[str]:
         pages = ", ".join(str(page) for page in question.expected_pages)
         yield f"**{question.id}: {question.question}**"
         yield ""
-        yield f"- Expected: p. {pages}"
+        yield f"- Expected: {question.vehicle_id}, p. {pages}"
         yield f"- Right page: {_rank(miss.hit.page)}. Right passage: {_rank(miss.hit.passage)}."
         for number, result in enumerate(miss.results[:SHOWN_FOR_A_MISS], start=1):
             yield f"- Came back {number}: {_where(result.chunk)}"
@@ -169,8 +179,8 @@ def _comparison(comparison: Comparison, details: Mapping[str, str]) -> Iterator[
     baseline, count = comparison.baseline, comparison.count
     yield f"## Compared with the baseline: {baseline.vehicle_id}"
     yield ""
-    changed = [name for name, value in baseline.details.items() if details.get(name) != value]
-    differs = ", ".join(name for name in changed if name != "Run").lower() or "nothing"
+    changed = [n for n in CAN_CHANGE_SCORES if baseline.details.get(n) != details.get(n)]
+    differs = ", ".join(changed).lower() or "nothing"
     saved = baseline.details.get("Run", "an unknown date")
     yield f"Baseline from {saved}. Changed since: {differs}."
     yield ""
@@ -218,6 +228,7 @@ def _rows(run: RetrievalRun) -> Iterator[dict]:
     for r in run.results:
         yield {
             "method": run.method,
+            "vehicle_id": r.question.vehicle_id,
             "id": r.question.id,
             "type": r.question.type,
             "question": r.question.question,

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -22,12 +23,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import TextIO
 
-from pitstop.config import PROJECT_ROOT, ConfigError, Settings, load_settings
+from pitstop.config import PROJECT_ROOT, Settings, load_settings
 from pitstop.core.embedding import Embedder, FastEmbedder
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.core.store import StoreError
 from pitstop.evals.baseline import (
-    BaselineError,
     compare,
     load_baseline,
     make_baseline,
@@ -36,6 +36,8 @@ from pitstop.evals.baseline import (
 from pitstop.evals.gold import GoldError, check_gold, load_gold
 from pitstop.evals.report import format_summary, write_run
 from pitstop.evals.retrieval import DEPTH, METHODS, run_retrieval
+
+CODE = PROJECT_ROOT / "src"
 
 
 def main(
@@ -64,13 +66,15 @@ def main(
         embedder = embedder or FastEmbedder(settings.embed_model, settings.data_dir / "models")
         paths = _gold_files(evals_dir / "gold", args.vehicles)
         questions = [question for path in paths for question in load_gold(path)]
+        if all(question.must_decline for question in questions):
+            raise GoldError("every question is one to decline, so there's nothing to score")
         baselines = {path.stem: evals_dir / "baselines" / f"{path.stem}.json" for path in paths}
         earlier = [b for path in baselines.values() if (b := load_baseline(path))]
         with SqliteStore.open(settings.db_path) as store:
             if problems := check_gold(questions, store):
                 raise GoldError("the questions don't match the database:\n" + "\n".join(problems))
             runs = [run_retrieval(store, embedder, questions, method) for method in METHODS]
-    except (BaselineError, ConfigError, GoldError, StoreError) as exc:
+    except (StoreError, ValueError) as exc:  # bad settings, questions and baselines: ValueError
         parser.error(str(exc))
 
     main_run = runs[0]  # combined: the search the apps use
@@ -83,13 +87,13 @@ def main(
         "Results checked per question": str(DEPTH),
         "Database": _fingerprint(settings.db_path),
         "Questions": _fingerprint(*paths),
-        "Code": _commit(),
+        "Code": _fingerprint(*sorted(CODE.rglob("*.py")), PROJECT_ROOT / "uv.lock"),
+        "Commit": _commit(),
     }
-    summary, _ = write_run(
-        evals_dir / "runs" / f"{started:%Y%m%d-%H%M%S}", runs, details, comparisons
-    )
+    folder = _new_folder(evals_dir / "runs", f"{started:%Y%m%d-%H%M%S}")
+    write_run(folder, runs, details, comparisons)
     out.write(format_summary(runs, details, comparisons))
-    out.write(f"\nSaved in {summary.parent}\n")
+    out.write(f"\nSaved in {folder}\n")
     for vehicle_id, path in baselines.items():
         if args.save_baseline:
             save_baseline(path, make_baseline(vehicle_id, main_run, details))
@@ -106,14 +110,26 @@ def _gold_files(folder: Path, vehicles: str) -> list[Path]:
         if not paths:
             raise GoldError(f"no questions found in {folder}")
         return paths
-    return [folder / f"{vehicle_id.strip()}.yaml" for vehicle_id in vehicles.split(",")]
+    ids = dict.fromkeys(vehicle_id.strip() for vehicle_id in vehicles.split(","))  # no repeats
+    ids.pop("", None)
+    if not ids:
+        raise GoldError("--vehicles has no vehicle ID in it")
+    return [folder / f"{vehicle_id}.yaml" for vehicle_id in ids]
+
+
+def _new_folder(parent: Path, name: str) -> Path:
+    """A folder that doesn't exist yet, for two runs in the same second: name, name-2, ..."""
+    names = itertools.chain([name], (f"{name}-{n}" for n in itertools.count(2)))
+    return next(folder for n in names if not (folder := parent / n).exists())
 
 
 def _fingerprint(*paths: Path) -> str:
     """A short code that changes whenever the files do, to tell whether two runs compare."""
     digest = hashlib.sha256()
     for path in paths:
-        digest.update(path.read_bytes())
+        digest.update(path.name.encode())
+        if path.exists():
+            digest.update(path.read_bytes())
     return digest.hexdigest()[:12]
 
 

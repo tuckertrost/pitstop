@@ -96,15 +96,19 @@ def load_baseline(path: Path) -> Baseline | None:
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
+        if data["vehicle_id"] != path.stem:
+            raise ValueError(f"it's for {data['vehicle_id']}")
         return Baseline(
             data["vehicle_id"],
             data["details"],
             {
-                question_id: Entry(q["fingerprint"], Hit(q["page_rank"], q["passage_rank"]))
+                question_id: Entry(
+                    q["fingerprint"], Hit(_rank(q["page_rank"]), _rank(q["passage_rank"]))
+                )
                 for question_id, q in data["questions"].items()
             },
         )
-    except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as exc:
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise BaselineError(
             f"{path} isn't a usable baseline ({exc!r}). Delete it and save a new one."
         ) from exc
@@ -145,6 +149,12 @@ def compare(baseline: Baseline, run: RetrievalRun) -> Comparison:
         gained=gained,
         not_compared=tuple(sorted((now.keys() | baseline.entries.keys()) - compared)),
     )
+
+
+def _rank(value: object) -> int | None:
+    if value is not None and type(value) is not int:
+        raise ValueError(f"{value!r} isn't a rank")
+    return value
 
 
 def _left_top(before: Hit, after: Hit) -> bool:

@@ -43,7 +43,7 @@ def ids(changes) -> list[str]:
 
 
 def test_a_baseline_survives_saving_and_loading(tmp_path):
-    path = tmp_path / "baselines" / "car.json"
+    path = tmp_path / "baselines" / f"{CRV}.json"
     baseline = make_baseline(CRV, run({1: (1, 2), 2: (None, None)}), DETAILS)
 
     save_baseline(path, baseline)
@@ -55,12 +55,28 @@ def test_no_baseline_yet(tmp_path):
     assert load_baseline(tmp_path / "nope.json") is None
 
 
-@pytest.mark.parametrize("text", ["", "[]", "{}", '{"vehicle_id": "x", "details": {}}'])
+RANKS_AS_TEXT = (
+    '{"vehicle_id": "car", "details": {}, "questions": '
+    '{"q-1": {"fingerprint": "a", "page_rank": "1", "passage_rank": null}}}'
+)
+
+
+@pytest.mark.parametrize(
+    "text", ["", "[]", "{}", '{"vehicle_id": "car", "details": {}}', RANKS_AS_TEXT]
+)
 def test_a_damaged_baseline_is_reported(tmp_path, text):
     path = tmp_path / "car.json"
     path.write_text(text)
 
     with pytest.raises(BaselineError, match="isn't a usable baseline"):
+        load_baseline(path)
+
+
+def test_a_baseline_for_another_car_is_not_used(tmp_path):
+    path = tmp_path / "car.json"
+    save_baseline(path, make_baseline(CRV, run({1: (1, 1)}), DETAILS))
+
+    with pytest.raises(BaselineError, match=f"it's for {CRV}"):
         load_baseline(path)
 
 
@@ -72,6 +88,17 @@ def test_the_same_run_has_no_changes():
     assert comparison.count == 2
     assert comparison.page_recall == comparison.passage_recall == (0.5, 0.5)
     assert comparison.dropped == comparison.gained == comparison.not_compared == ()
+
+
+def test_pages_and_passages_are_compared_separately():
+    before = make_baseline(CRV, run({1: (2, None)}), DETAILS)
+
+    comparison = compare(before, run({1: (2, 4)}))
+
+    assert comparison.page_recall == (1, 1)
+    assert comparison.passage_recall == (0, 1)
+    assert comparison.passage_mrr == (0, 0.25)
+    assert ids(comparison.gained) == ["q-1"]
 
 
 def test_questions_that_left_or_entered_the_top_5_are_named():
