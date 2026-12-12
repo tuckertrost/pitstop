@@ -1,0 +1,666 @@
+# Practice questions for the 2022 CR-V, for trying out changes to search:
+#     uv run pitstop-eval --suite retrieval --questions practice
+# The format is the same as in evals/gold/. The sections they ask about were picked at random
+# from every chapter, leaving out the gold questions' pages, and the answers were found by
+# reading the manual. No search was run on them before they were finished.
+
+- id: crv-p01
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I pop the hood?"
+  expected_pages: [29, 574]
+  answer_text:
+    - "Pull the hood release handle"
+  key_facts:
+    - "Pull the hood release handle under the lower left corner of the dashboard"
+    - "Push the latch lever under the front of the hood, then lift"
+
+- id: crv-p02
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My wipers are leaving streaks. Do I need new ones?"
+  expected_pages: [29, 590]
+  answer_text:
+    - "leave streaks across the windshield"
+    - "it will leave streaks, become noisy"
+  key_facts:
+    - "Yes, replace the blades if they leave streaks or get noisy"
+
+- id: crv-p03
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "I got in a pretty bad crash but the airbags never went off. Does anything need to be checked?"
+  expected_pages: [65]
+  answer_text:
+    - "Even if the airbags did not inflate"
+  key_facts:
+    - "Yes, have a dealer inspect the seat sensors, the front seat belt tensioners and each seat belt that was worn"
+
+- id: crv-p04
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Is it safe to drive with the back hatch open? I'm hauling something long."
+  expected_pages: [80]
+  answer_text:
+    - "When you operate a vehicle with the tailgate open"
+  key_facts:
+    - "Exhaust gas can be pulled into the car"
+    - "If you must, open all the windows and run the fan on high with fresh air"
+
+- id: crv-p05
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My side airbag went off but there's barely a dent. How come?"
+  expected_pages: [59]
+  answer_text:
+    - "there may be little or no damage"
+  key_facts:
+    - "The side sensors detected a strong enough impact, even if the damage looks small"
+
+- id: crv-p06
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Where does the top strap on my kid's car seat hook in?"
+  expected_pages: [72, 73, 76]
+  answer_text:
+    - "Secure the tether strap hook to the anchor"
+    - "secure the tether strap hook to the anchor"
+  key_facts:
+    - "Each rear seat has a tether anchor behind it"
+    - "Run the strap through the head restraint legs, hook it to the anchor and tighten it"
+
+- id: crv-p07
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Can I stick a sunshade or phone holder on the side windows?"
+  expected_pages: [60, 613]
+  answer_text:
+    - "Do not attach any objects to the side windows"
+    - "or near the side windows"
+  key_facts:
+    - "No, it can get in the way of the side curtain airbags"
+
+- id: crv-p08
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Can I take out the front passenger seat to make room?"
+  expected_pages: [65]
+  answer_text:
+    - "likely disable or affect the proper operation of the driver's seat position sensor"
+  key_facts:
+    - "Not without asking a dealer, because the airbag sensors in the seats could stop working"
+
+- id: crv-p09
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Is it okay to leave my dog in the car if the AC is on?"
+  expected_pages: [37]
+  answer_text:
+    - "Children, pets, and people needing assistance"
+  key_facts:
+    - "No, the climate control can shut off at any time and the car can get dangerously hot"
+
+- id: crv-p10
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "There's a little key light blinking and the car won't start. What do I do?"
+  expected_pages: [94, 624]
+  answer_text:
+    - "Blinks if the immobilizer system cannot recognize the key"
+    - "When the immobilizer system indicator is blinking, the engine cannot be started"
+  key_facts:
+    - "The car doesn't recognize the key (immobilizer)"
+    - "Turn the ignition off, take the key out, put it back in and try again"
+    - "If it keeps blinking, see a dealer"
+
+- id: crv-p11
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "The outside temperature on my dash is always a few degrees off. Can I fix that?"
+  expected_pages: [125, 131, 387]
+  answer_text:
+    - "if the temperature reading seems incorrect"
+    - "Adjusts the temperature reading by a few degrees"
+  key_facts:
+    - "Yes, adjust it by up to 5°F either way in the settings"
+
+- id: crv-p12
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Can I get the trip miles to go back to zero every time I fill up?"
+  expected_pages: [131, 134, 135, 387]
+  answer_text:
+    - "Changes the setting of how to reset trip meter A"
+    - "The steps for changing the “Trip A” Reset Timing setting"
+    - "When Fully Refueled Setup screen appears"
+  key_facts:
+    - "Yes, set Trip A or Trip B Reset Timing to When Refueled"
+
+- id: crv-p13
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "My speedometer is showing kilometers. How do I get it back to miles?"
+  expected_pages: [118]
+  answer_text:
+    - "will switch between mph"
+  key_facts:
+    - "On the driver display, go to the speed unit screen"
+    - "Press ENTER, then press and hold it again"
+
+- id: crv-p14
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I keep track of miles for just one road trip?"
+  expected_pages: [120, 121]
+  answer_text:
+    - "can be used to measure two separate trips"
+    - "To reset a trip meter, display it, then press and hold the knob"
+  key_facts:
+    - "Use trip meter A or B"
+    - "Hold the knob to set it to zero"
+
+- id: crv-p15
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Can I shut off the beep when lane keeping cuts out?"
+  expected_pages: [130, 386]
+  answer_text:
+    - "Causes the system to beep when the LKAS is suspended"
+    - "Causes the system to beep when LKAS is suspended"
+  key_facts:
+    - "Yes, turn off Lane Keeping Assist Suspend Beep in the settings"
+
+- id: crv-p16
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "Why are the bars on the driver attention screen gray?"
+  expected_pages: [124]
+  answer_text:
+    - "remain grayed out unless the Driver Attention Monitor is functioning"
+  key_facts:
+    - "The monitor isn't working right now"
+    - "It needs a speed above 25 mph, and can pause on rough roads, in wind or while lane keeping is steering"
+
+- id: crv-p17
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My headlights stay on after I shut the car off. Are they going to drain the battery?"
+  expected_pages: [184]
+  answer_text:
+    - "instrument panel lights turn off 15 seconds after"
+  key_facts:
+    - "No, they turn off about 15 seconds after you close the driver's door"
+
+- id: crv-p18
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Headlights behind me are blinding me in the mirror at night. What can I do?"
+  expected_pages: [201]
+  answer_text:
+    - "will help reduce the glare from headlights behind you"
+    - "reduces the glare from headlights behind you"
+  key_facts:
+    - "Flip the tab on the mirror to the night position"
+    - "Some models have a mirror that dims by itself"
+
+- id: crv-p19
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "How long is the inside light supposed to stay on after I shut the door?"
+  expected_pages: [213]
+  answer_text:
+    - "go off about 30 seconds after the doors are closed"
+  key_facts:
+    - "About 30 seconds"
+
+- id: crv-p20
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "My key fob is dying and won't unlock the car. How do I get in?"
+  expected_pages: [140]
+  answer_text:
+    - "when the keyless remote battery becomes weak and the power door lock"
+  key_facts:
+    - "Slide the release knob on the remote and pull out the built-in key"
+    - "Use it to unlock the door"
+
+- id: crv-p21
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Why won't my power tailgate open?"
+  expected_pages: [155]
+  answer_text:
+    - "The power tailgate may not open or close under the following conditions"
+  key_facts:
+    - "It may not work on a steep hill, in strong wind, with snow or ice on it, or if the engine is started while it moves"
+
+- id: crv-p22
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I make the driver and passenger side the same temperature?"
+  expected_pages: [236]
+  answer_text:
+    - "Press the SYNC button"
+  key_facts:
+    - "Press SYNC, then set the driver's side temperature"
+
+- id: crv-p23
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Does it lock itself when I walk off?"
+  expected_pages: [144, 390]
+  answer_text:
+    - "the doors will automatically lock"
+    - "Changes the settings for the auto lock function when you walk away"
+  key_facts:
+    - "Only on models with walk away auto lock, and only once you turn it on: it's off from the factory"
+    - "All the doors must be closed and the remote must be with you"
+
+- id: crv-p24
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I get the sunroof to stop halfway?"
+  expected_pages: [171, 174]
+  answer_text:
+    - "To stop the moonroof midway, touch the switch briefly"
+    - "To stop the panoramic glass midway, touch the switch briefly"
+  key_facts:
+    - "Touch the switch briefly while it's moving"
+
+- id: crv-p25
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My key is stuck in the ignition. Why won't it come out?"
+  expected_pages: [175]
+  answer_text:
+    - "You cannot take the key out unless the shift lever is in P"
+  key_facts:
+    - "The shift lever has to be in P"
+
+- id: crv-p26
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I wipe the windshield just once?"
+  expected_pages: [191]
+  answer_text:
+    - "The wipers run at high speed until you release the lever"
+  key_facts:
+    - "Use MIST: hold the wiper lever, then let go"
+
+- id: crv-p27
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Why does my back wiper turn on by itself when I back up?"
+  expected_pages: [193]
+  answer_text:
+    - "the rear wiper operates automatically as follows even if its switch is off"
+  key_facts:
+    - "It's normal: it runs in reverse when the front wipers are on"
+
+- id: crv-p28
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My music won't play over Bluetooth while CarPlay is running. Why?"
+  expected_pages: [320]
+  answer_text:
+    - "Bluetooth® Audio from that phone is unavailable"
+  key_facts:
+    - "Bluetooth audio isn't available from a phone that's using CarPlay or Android Auto"
+    - "A second paired phone can still play over Bluetooth"
+
+- id: crv-p29
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I get Android Auto to come up?"
+  expected_pages: [332]
+  answer_text:
+    - "you need to download the Android AutoTM app"
+    - "When you connect an Android phone to the Display Audio system"
+  key_facts:
+    - "Install the Android Auto app on the phone (Android 5.0 or later)"
+    - "Plug the phone into the 1.5A USB port"
+
+- id: crv-p30
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "The voice that talks to me is way too loud. How do I turn it down?"
+  expected_pages: [383]
+  answer_text:
+    - "Changes the volume of the voice prompt"
+  key_facts:
+    - "Lower Voice Recog. Volume in the system settings"
+
+- id: crv-p31
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "It says unable to connect to Pandora. What's wrong?"
+  expected_pages: [340]
+  answer_text:
+    - "Unable to connect to PANDORA"
+  key_facts:
+    - "Check the phone, and make sure the Pandora app is installed"
+
+- id: crv-p32
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Can I set it up so I just say Mom and it calls her?"
+  expected_pages: [410, 412, 433, 434]
+  answer_text:
+    - "you are asked to create a voice tag for the number"
+    - "follow the prompts to complete the voice tag"
+  key_facts:
+    - "Yes, save the number as a speed dial and add a voice tag to it"
+
+- id: crv-p33
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Can I ask the car what song this is?"
+  expected_pages: [294, 295]
+  answer_text:
+    - "What am I listening to?"
+  key_facts:
+    - "Yes, press the Talk button and ask, for music from an iPod or USB device"
+
+- id: crv-p34
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I tell it to play a certain artist off my USB stick?"
+  expected_pages: [295, 311]
+  answer_text:
+    - "allows you to select music from your iPod or USB device using"
+    - "activate the SBV feature for the USB flash drive"
+  key_facts:
+    - "Turn on Song by Voice, press Talk and say Music Search"
+    - "Then say Play and the artist's name"
+
+- id: crv-p35
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "People say they can't hear me when I call from the car. Anything I can do?"
+  expected_pages: [395, 419]
+  answer_text:
+    - "Aim the vents away from the ceiling and close the windows"
+  key_facts:
+    - "Aim the vents away from the ceiling and close the windows, so the microphone picks up less noise"
+
+- id: crv-p36
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "My radio station list is out of date since I moved. How do I refresh it?"
+  expected_pages: [254, 297, 299]
+  answer_text:
+    - "Updates your available station list at any time"
+  key_facts:
+    - "While on an FM station, choose Update List or Refresh in the station list"
+
+- id: crv-p37
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I change the ringtone in the car?"
+  expected_pages: [406, 431]
+  answer_text:
+    - "You can change the ring tone setting"
+  key_facts:
+    - "In the phone settings, choose Ring Tone, then Fixed or Mobile Phone"
+
+- id: crv-p38
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Can I step on the gas while cruise control is on?"
+  expected_pages: [494]
+  answer_text:
+    - "You can temporarily increase the vehicle speed"
+  key_facts:
+    - "Yes, the car speeds up for as long as you press it, then goes back to following"
+
+- id: crv-p39
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "The car jumped forward when I floored it going up a hill. Is that normal?"
+  expected_pages: [477]
+  answer_text:
+    - "may cause the transmission to drop to a lower ratio"
+  key_facts:
+    - "Yes, it's kickdown: the transmission drops to a lower ratio"
+    - "Press the pedal carefully, especially on slippery roads"
+
+- id: crv-p40
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I take the parking brake off?"
+  expected_pages: [33, 105, 532, 533]
+  answer_text:
+    - "Press the electric parking brake switch with the brake pedal depressed"
+    - "in order to release the electric parking brake"
+    - "Use the accelerator pedal to release the parking brake"
+  key_facts:
+    - "With the car on, press the brake pedal and push the parking brake switch"
+    - "It also releases when you press the gas with your seat belt on and the car in gear"
+
+- id: crv-p41
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I turn on the cruise control that follows the car in front?"
+  expected_pages: [490]
+  answer_text:
+    - "ACC with Low Speed Follow is ready to use"
+  key_facts:
+    - "Press the MAIN button on the steering wheel"
+
+- id: crv-p42
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My adaptive cruise quit on me in a snowstorm. Is it broken?"
+  expected_pages: [496, 502]
+  answer_text:
+    - "The system may automatically shut off under certain conditions"
+    - "Driving in bad weather"
+    - "may cause the ACC with Low Speed Follow to automatically cancel"
+  key_facts:
+    - "Probably not: it can shut off in bad weather, or when snow or dirt covers the windshield or front grille"
+
+- id: crv-p43
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My steering wheel pulls on its own when I get near the line. Is that normal?"
+  expected_pages: [28, 509, 510]
+  answer_text:
+    - "Provides steering input to help keep the vehicle in the middle"
+    - "The system applies torque to the steering"
+    - "steering force of the electric power steering will become stronger"
+  key_facts:
+    - "Yes, it's the lane keeping system (LKAS) steering toward the middle of the lane"
+
+- id: crv-p44
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Cruise control gets too close to the car ahead of me. How do I make it hang back more?"
+  expected_pages: [499]
+  answer_text:
+    - "Press the (Interval) button to change"
+  key_facts:
+    - "Press the interval button on the steering wheel until it shows a longer distance"
+
+- id: crv-p45
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Can I make the parking brake go on by itself when I shut the car off?"
+  expected_pages: [533, 534]
+  answer_text:
+    - "The parking brake is applied automatically when you turn the ignition"
+    - "Pull up and hold the parking brake switch"
+  key_facts:
+    - "Yes, turn on the automatic parking brake feature with the parking brake switch"
+    - "Two beeps mean it's on, one means it's off"
+
+- id: crv-p46
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Is it okay to park in tall dry grass?"
+  expected_pages: [550]
+  answer_text:
+    - "Do not park your vehicle near flammable objects"
+  key_facts:
+    - "No, heat from the exhaust can start a fire"
+
+- id: crv-p47
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "I got a scratch in my paint. Do I need to deal with it right away?"
+  expected_pages: [610]
+  answer_text:
+    - "A scratch on a painted surface can result in body rust"
+  key_facts:
+    - "Yes, repair it soon, because it can rust"
+
+- id: crv-p48
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Anything I need to do before I go through an automatic car wash?"
+  expected_pages: [16, 192, 534, 537, 610]
+  answer_text:
+    - "Fold in the door mirrors"
+    - "Driving through a car wash"
+    - "through a conveyor type car wash"
+    - "before using an automated car wash"
+  key_facts:
+    - "Fold in the mirrors"
+    - "Turn the automatic wipers off"
+    - "Turn off automatic brake hold"
+    - "In a conveyor car wash, turn off the automatic parking brake"
+
+- id: crv-p49
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Can I recharge the AC myself?"
+  expected_pages: [607]
+  answer_text:
+    - "only be serviced by trained and certified technicians"
+  key_facts:
+    - "No, have a certified technician do it: the refrigerant is flammable"
+
+- id: crv-p50
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How do I change the battery in my key fob?"
+  expected_pages: [605, 606]
+  answer_text:
+    - "Battery type: CR1620"
+    - "Battery type: CR2032"
+  key_facts:
+    - "Key with remote: open it with a small screwdriver and fit a CR1620"
+    - "Keyless remote: pry it open with a coin and fit a CR2032"
+
+- id: crv-p51
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "Do I have to use Honda parts when I get it serviced?"
+  expected_pages: [566]
+  answer_text:
+    - "The use of Honda genuine parts and fluids is recommended"
+  key_facts:
+    - "Honda recommends its own parts and fluids"
+
+- id: crv-p52
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "My coolant is low. Can I just add water?"
+  expected_pages: [580, 632]
+  answer_text:
+    - "Do not add any straight antifreeze or water"
+    - "Use water as an emergency/temporary measure only"
+  key_facts:
+    - "No, use Honda Type 2 coolant, which is already mixed"
+    - "Water is only for an emergency. Have a dealer flush it afterwards"
+
+- id: crv-p53
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "What do all the numbers on the side of my tire mean?"
+  expected_pages: [595]
+  answer_text:
+    - "Tire width in millimeters"
+  key_facts:
+    - "They give the width, the sidewall height, the rim size, the load index and the speed rating"
+
+- id: crv-p54
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "The red brake light came on while I was driving. Can I keep going?"
+  expected_pages: [635]
+  answer_text:
+    - "It is dangerous to drive with low brake fluid"
+    - "Depress the brake pedal lightly to check pedal pressure"
+  key_facts:
+    - "Press the brake pedal lightly to check it"
+    - "If it feels wrong, slow down with the engine and stop right away"
+    - "Get it repaired immediately"
+
+- id: crv-p55
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "Where's the jack and the spare?"
+  expected_pages: [30, 616, 618]
+  answer_text:
+    - "the compact spare tire in the cargo area"
+    - "The tools are stored in the cargo area"
+    - "Take the jack out of the spare tire area"
+  key_facts:
+    - "Under the cargo area floor"
+
+- id: crv-p56
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "My engine overheated but it's cooled off now. Can I drive it?"
+  expected_pages: [632]
+  answer_text:
+    - "Once the engine has cooled sufficiently, restart it"
+  key_facts:
+    - "Restart it and watch the temperature gauge"
+    - "If the gauge has gone down you can drive. If not, call a dealer"
+
+- id: crv-p57
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "The battery light came on while I was driving. What do I do?"
+  expected_pages: [87, 633]
+  answer_text:
+    - "Comes on when the battery is not charging"
+    - "Turn off the climate control system, rear defogger, and other electrical systems"
+  key_facts:
+    - "Turn off the climate control, rear defogger and other electrical things"
+    - "Contact a dealer right away"
+    - "Don't turn the engine off if you have to stop for a moment"
+
+- id: crv-p58
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "There's steam coming out from under my hood. What do I do?"
+  expected_pages: [631]
+  answer_text:
+    - "Turn off the engine and wait until it subsides"
+    - "Steam or spray comes out of the engine compartment"
+  key_facts:
+    - "Pull over somewhere safe and turn off the engine"
+    - "Don't open the hood until the steam stops"
+
+- id: crv-p59
+  vehicle_id: 2022-honda-cr-v
+  type: procedure
+  question: "How can I tell if a fuse is blown?"
+  expected_pages: [643]
+  answer_text:
+    - "Inspect the small fuses in the engine compartment"
+  key_facts:
+    - "Turn the car off, open the fuse box and look at the fuses"
+    - "Replace a blown one with the same rating"
+
+- id: crv-p60
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "How do I report a safety problem with my car to the government?"
+  expected_pages: [652]
+  answer_text:
+    - "you may call the Vehicle Safety Hotline"
+  key_facts:
+    - "Contact NHTSA at 1-888-327-4236 or safercar.gov"

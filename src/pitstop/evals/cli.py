@@ -2,11 +2,16 @@
 
     uv run pitstop-eval --suite retrieval
     uv run pitstop-eval --suite retrieval --save-baseline
+    uv run pitstop-eval --suite retrieval --questions practice
 
 The retrieval suite searches for every question in `evals/gold/` and reports how often the
 right page and passage come back near the top. It needs no language model. Each run is saved
 in `evals/runs/{time}/`, and compared with the baseline in `evals/baselines/`, if there is one.
 `--save-baseline` makes this run the new baseline.
+
+There are two sets of questions. Try out changes to search on the practice set
+(`evals/practice/`), as often as you like. The gold set is the real test: run it only to score a
+finished change, or search ends up fitted to those questions. Each set has its own baseline.
 
 Build the database first with `pitstop-ingest build`.
 """
@@ -54,6 +59,9 @@ def main(
     parser = argparse.ArgumentParser(prog="pitstop-eval", description=__doc__.split("\n")[0])
     parser.add_argument("--suite", choices=["retrieval"], required=True)
     parser.add_argument(
+        "--questions", choices=["gold", "practice"], default="gold", help="which set (default gold)"
+    )
+    parser.add_argument(
         "--vehicles", default="all", help="'all' with questions (default), or comma-separated IDs"
     )
     parser.add_argument(
@@ -64,11 +72,14 @@ def main(
     try:
         settings = settings or load_settings()
         embedder = embedder or FastEmbedder(settings.embed_model, settings.data_dir / "models")
-        paths = _gold_files(evals_dir / "gold", args.vehicles)
+        paths = _question_files(evals_dir / args.questions, args.vehicles)
         questions = [question for path in paths for question in load_gold(path)]
         if all(question.must_decline for question in questions):
             raise GoldError("every question is one to decline, so there's nothing to score")
-        baselines = {path.stem: evals_dir / "baselines" / f"{path.stem}.json" for path in paths}
+        saved = evals_dir / "baselines"
+        if args.questions != "gold":
+            saved /= args.questions
+        baselines = {path.stem: saved / f"{path.stem}.json" for path in paths}
         earlier = [b for path in baselines.values() if (b := load_baseline(path))]
         with SqliteStore.open(settings.db_path) as store:
             if problems := check_gold(questions, store):
@@ -82,6 +93,7 @@ def main(
     started = now()
     details = {
         "Run": f"{started:%Y-%m-%d %H:%M:%S}",
+        "Question set": args.questions,
         "Vehicles": ", ".join(path.stem for path in paths),
         "Embedding model": embedder.info.describe(),
         "Results checked per question": str(DEPTH),
@@ -103,8 +115,8 @@ def main(
     return 0
 
 
-def _gold_files(folder: Path, vehicles: str) -> list[Path]:
-    """The gold files of the vehicles asked for."""
+def _question_files(folder: Path, vehicles: str) -> list[Path]:
+    """The question files of the vehicles asked for."""
     if vehicles.strip() == "all":
         paths = sorted(folder.glob("*.yaml"))
         if not paths:

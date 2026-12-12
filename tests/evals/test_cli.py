@@ -171,6 +171,24 @@ def test_two_vehicles(settings, evals_dir):
     assert CRV not in one
 
 
+def test_practice_questions_have_their_own_baseline(settings, evals_dir):
+    practice = evals_dir / "practice" / f"{CRV}.yaml"
+    practice.parent.mkdir()
+    practice.write_text(SENSOR)
+    run(settings, evals_dir, "--save-baseline")
+    gold_baseline = evals_dir / "baselines" / f"{CRV}.json"
+    saved = gold_baseline.read_text()
+
+    first = run(settings, evals_dir, "--questions", "practice", "--save-baseline")
+    again = run(settings, evals_dir, "--questions", "practice")
+
+    assert "1 questions: 1 scored" in first
+    assert "- Question set: practice" in first
+    assert "Compared with the baseline" not in first
+    assert "Compared with the baseline" in again and "Not compared" not in again
+    assert gold_baseline.read_text() == saved
+
+
 def test_runs_in_the_same_second_are_both_kept(settings, evals_dir):
     for _ in range(3):
         run(settings, evals_dir)

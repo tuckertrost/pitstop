@@ -106,7 +106,12 @@ the file:
 uv run pitstop-eval --suite retrieval --save-baseline
 ```
 
-Don't tune search to fit these exact questions, or the scores stop meaning anything.
+Don't tune search to fit these exact questions, or the scores stop meaning anything. To try
+out a change, use the separate practice questions in `evals/practice/`:
+
+```bash
+uv run pitstop-eval --suite retrieval --questions practice
+```
 
 ## Settings
 
