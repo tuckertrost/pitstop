@@ -4,11 +4,13 @@
 # search was run on a question before it was finished.
 #
 # p01 to p60 ask about sections picked at random from every chapter, leaving out the gold
-# questions' pages. They were written right after reading the section, which makes them easier
-# than an owner's questions.
-# p61 to p90 were written by someone who had only a list of plain topics and never saw the manual.
-# They are the first ones, spread over the topics, that the manual answers and that don't repeat
-# another question here or in evals/gold/.
+# questions' pages. They were written right after reading the section.
+# p61 to p90 were written by an AI agent that had only a list of plain topics and never saw the
+# manual. They are the first ones, spread over the topics, that the manual answers and that don't
+# repeat another question here or in evals/gold/.
+#
+# Search does better on these than on the gold questions, so use the score to compare changes to
+# search, not to predict the gold score.
 
 - id: crv-p01
   vehicle_id: 2022-honda-cr-v
