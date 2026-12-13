@@ -14,6 +14,8 @@ Each vehicle has one file, `evals/gold/{vehicle_id}.yaml`, a list of questions s
 A search result is right if it's on an expected page and contains one of the `answer_text`
 phrases. The page alone isn't enough: one page often covers several topics.
 
+Practice questions, in `evals/practice/`, use the same format and checks.
+
 `load_gold` checks the file by itself. `check_gold` then checks it against the stored manual,
 because a question with a wrong page would count against search forever. The stored manual can't
 show an error of a page or so where a chunk covers two pages; an integration test in

@@ -4,14 +4,15 @@
     uv run pitstop-eval --suite retrieval --save-baseline
     uv run pitstop-eval --suite retrieval --questions practice
 
-The retrieval suite searches for every question in `evals/gold/` and reports how often the
-right page and passage come back near the top. It needs no language model. Each run is saved
-in `evals/runs/{time}/`, and compared with the baseline in `evals/baselines/`, if there is one.
-`--save-baseline` makes this run the new baseline.
+The retrieval suite searches for every question in a set and reports how often the right page
+and passage come back near the top. It needs no language model. Each run is saved in
+`evals/runs/{time}/`, and compared with that set's baseline, if there is one. `--save-baseline`
+makes this run the new baseline.
 
-There are two sets of questions. Try out changes to search on the practice set
-(`evals/practice/`), as often as you like. The gold set is the real test: run it only to score a
-finished change, or search ends up fitted to those questions. Each set has its own baseline.
+There are two sets of questions. The gold set (`evals/gold/`, baselines in `evals/baselines/`) is
+the real test: run it only to score a finished change, or search ends up fitted to those
+questions. Try out changes on the practice set (`evals/practice/`, baselines in
+`evals/baselines/practice/`), as often as you like.
 
 Build the database first with `pitstop-ingest build`.
 """
@@ -39,7 +40,7 @@ from pitstop.evals.baseline import (
     save_baseline,
 )
 from pitstop.evals.gold import GoldError, check_gold, load_gold
-from pitstop.evals.report import format_summary, write_run
+from pitstop.evals.report import TARGET, format_summary, write_run
 from pitstop.evals.retrieval import DEPTH, METHODS, run_retrieval
 
 CODE = PROJECT_ROOT / "src"
@@ -76,9 +77,10 @@ def main(
         questions = [question for path in paths for question in load_gold(path)]
         if all(question.must_decline for question in questions):
             raise GoldError("every question is one to decline, so there's nothing to score")
-        saved = evals_dir / "baselines"
-        if args.questions != "gold":
-            saved /= args.questions
+        # The goal is for gold questions. Search does better on the practice ones.
+        is_gold = args.questions == "gold"
+        target = TARGET if is_gold else None
+        saved = evals_dir / "baselines" / ("" if is_gold else args.questions)
         baselines = {path.stem: saved / f"{path.stem}.json" for path in paths}
         earlier = [b for path in baselines.values() if (b := load_baseline(path))]
         with SqliteStore.open(settings.db_path) as store:
@@ -103,15 +105,18 @@ def main(
         "Commit": _commit(),
     }
     folder = _new_folder(evals_dir / "runs", f"{started:%Y%m%d-%H%M%S}")
-    write_run(folder, runs, details, comparisons)
-    out.write(format_summary(runs, details, comparisons))
+    write_run(folder, runs, details, comparisons, target=target)
+    out.write(format_summary(runs, details, comparisons, target=target))
     out.write(f"\nSaved in {folder}\n")
     for vehicle_id, path in baselines.items():
         if args.save_baseline:
             save_baseline(path, make_baseline(vehicle_id, main_run, details))
             out.write(f"New baseline: {path}\n")
         elif not path.exists():
-            out.write(f"{vehicle_id} has no baseline yet. Save one with --save-baseline.\n")
+            option = (
+                "--save-baseline" if is_gold else f"--questions {args.questions} --save-baseline"
+            )
+            out.write(f"{vehicle_id} has no baseline yet. Save one with {option}.\n")
     return 0
 
 
@@ -126,6 +131,9 @@ def _question_files(folder: Path, vehicles: str) -> list[Path]:
     ids.pop("", None)
     if not ids:
         raise GoldError("--vehicles has no vehicle ID in it")
+    if paths := [vehicle_id for vehicle_id in ids if Path(vehicle_id).name != vehicle_id]:
+        # "../practice/x" would save one set's scores over the other's baseline.
+        raise GoldError(f"--vehicles takes vehicle IDs, not paths: {', '.join(paths)}")
     return [folder / f"{vehicle_id}.yaml" for vehicle_id in ids]
 
 

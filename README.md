@@ -113,6 +113,9 @@ out a change, use the separate practice questions in `evals/practice/`:
 uv run pitstop-eval --suite retrieval --questions practice
 ```
 
+They have their own baseline, so when you accept a change, run both commands with
+`--save-baseline`.
+
 ## Settings
 
 Commands that need settings read them from environment variables. To load `.env`:

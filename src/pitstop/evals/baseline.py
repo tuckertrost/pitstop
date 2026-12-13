@@ -1,8 +1,9 @@
 """Saves one run's scores, and compares later runs with them.
 
 A baseline is a small file in Git, `evals/baselines/{vehicle_id}.json`, with the rank of the
-first right result for every question. Comparing question by question shows what a change to
-search fixed and what it broke, which the overall score can hide.
+first right result for every question. Practice questions have theirs in `practice/` there.
+Comparing question by question shows what a change to search fixed and what it broke, which the
+overall score can hide.
 
 A question whose wording or right answer has changed since isn't compared: it's a new test.
 """

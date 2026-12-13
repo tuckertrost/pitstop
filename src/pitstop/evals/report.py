@@ -71,8 +71,10 @@ def format_summary(
     runs: Sequence[RetrievalRun],
     details: Mapping[str, str],
     comparisons: Sequence[Comparison] = (),
+    *,
+    target: float | None = TARGET,
 ) -> str:
-    """The summary as Markdown.
+    """The summary as Markdown. `target` is the goal for recall@5 by page, if there is one.
 
     The first run is the one the apps use: the scores at the top, the misses and the
     comparisons with earlier baselines are about it.
@@ -80,15 +82,17 @@ def format_summary(
     summaries = [summarize(run) for run in runs]
     main = summaries[0]
     total, to_decline = len(runs[0].results), len(runs[0].results) - main.overall.count
-    met = "met" if main.overall.page_recall >= TARGET else "NOT met"
+    goal = ""
+    if target is not None:
+        met = "met" if main.overall.page_recall >= target else "NOT met"
+        goal = f" Target {target:.0%}: {met}."
     lines = [
         "# Search scores",
         "",
         f"{total} questions: {main.overall.count} scored, {to_decline} to decline (only checked "
         "for leakage).",
         "",
-        f"- Right page in the top {TOP}: {_share(main.overall, main.overall.page_recall)}. "
-        f"Target {TARGET:.0%}: {met}.",
+        f"- Right page in the top {TOP}: {_share(main.overall, main.overall.page_recall)}.{goal}",
         f"- Right passage in the top {TOP}: {_share(main.overall, main.overall.passage_recall)}.",
         f"- MRR: {main.overall.page_mrr:.2f} by page, {main.overall.passage_mrr:.2f} by passage "
         "(1.00 means always first).",
@@ -126,11 +130,14 @@ def write_run(
     runs: Sequence[RetrievalRun],
     details: Mapping[str, str],
     comparisons: Sequence[Comparison] = (),
+    *,
+    target: float | None = TARGET,
 ) -> tuple[Path, Path]:
     """Write `summary.md` and `results.jsonl` into a new folder. Returns their paths."""
     folder.mkdir(parents=True)
     summary, results = folder / "summary.md", folder / "results.jsonl"
-    summary.write_text(format_summary(runs, details, comparisons), encoding="utf-8")
+    text = format_summary(runs, details, comparisons, target=target)
+    summary.write_text(text, encoding="utf-8")
     lines = [json.dumps(row, ensure_ascii=False) for run in runs for row in _rows(run)]
     results.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return summary, results
