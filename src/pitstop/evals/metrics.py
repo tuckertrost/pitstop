@@ -1,4 +1,4 @@
-"""The scores for search. Each is computed from one thing: the rank of the first right result.
+"""The scores for search. Each is computed from the rank of the first right result.
 
 Ranks count from 1. None means nothing right was in the results.
 """
@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from pitstop.core.models import ScoredChunk
+from pitstop.core.models import Figure, ScoredChunk
 from pitstop.evals.gold import GoldQuestion
 
 TOP = 5  # the "5" in recall@5
@@ -30,6 +30,18 @@ def first_hit(question: GoldQuestion, results: Sequence[ScoredChunk]) -> Hit:
         return next(ranks, None)
 
     return Hit(page=first(question.on_expected_page), passage=first(question.is_answered_by))
+
+
+def first_figure(
+    question: GoldQuestion, results: Sequence[ScoredChunk], figures: Sequence[Figure]
+) -> int | None:
+    """The rank of the first result that brings a right picture with it.
+
+    `figures` are the ones that belong to the results' chunks.
+    """
+    right = {figure.chunk_id for figure in figures if question.expects_figure(figure)}
+    ranks = (rank for rank, r in enumerate(results, start=1) if r.chunk.chunk_id in right)
+    return next(ranks, None)
 
 
 def recall_at(k: int, ranks: Sequence[int | None]) -> float:

@@ -8,6 +8,7 @@ from pitstop.config import load_settings
 from pitstop.core.models import Chunk
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.evals.gold import GoldError, GoldQuestion, check_gold, contains, load_gold
+from pitstop.ingest.descriptions import to_describe
 from pitstop.ingest.loaders import load_manual
 from pitstop.ingest.normalize import clean_manual
 from pitstop.vehicles import load_vehicles
@@ -107,10 +108,16 @@ def test_wrong_values_name_the_question(tmp_path, changes, message):
         load_gold(write(tmp_path, HORN | changes))
 
 
-@pytest.mark.parametrize("key", ["expected_pages", "answer_text", "key_facts"])
+@pytest.mark.parametrize("key", ["expected_pages", "answer_text", "key_facts", "expected_figures"])
 def test_a_question_to_decline_has_no_answer(tmp_path, key):
     with pytest.raises(GoldError, match=f"'unanswerable' question can't have '{key}'"):
-        load_gold(write(tmp_path, TORQUE | {key: HORN[key]}))
+        load_gold(write(tmp_path, TORQUE | {key: HORN.get(key, ["Horn"])}))
+
+
+def test_a_question_can_name_the_right_picture(tmp_path):
+    [horn] = load_gold(write(tmp_path, HORN | {"expected_figures": ["Horn Indicator"]}))
+
+    assert horn.expected_figures == ("Horn Indicator",)
 
 
 def test_repeated_ids_and_questions_are_rejected(tmp_path):
@@ -213,6 +220,18 @@ def test_questions_that_match_the_manual_have_no_problems(store):
             {"expected_pages": (640, 10)},
             "page 10 has no searchable text",
         ),
+        (
+            {"expected_figures": ("Horn Indicator",)},
+            "no light or message 'Horn Indicator' is on its pages",
+        ),
+        (  # it's there, but it's a message that comes with the light
+            {
+                "expected_pages": (594,),
+                "answer_text": ("tire is cold",),
+                "expected_figures": ("Tire Pressure Message",),
+            },
+            "no light or message 'Tire Pressure Message' is on its pages",
+        ),
     ],
 )
 def test_problems_name_the_question_and_what_is_wrong(store, changes, problem):
@@ -242,7 +261,7 @@ def test_practice_questions_do_not_copy_gold_questions():
     gold = load_gold(REPO_GOLD / f"{CRV}.yaml")
     practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
 
-    assert len(practice) == 89
+    assert len(practice) == 109
     assert not {q.id for q in gold} & {q.id for q in practice}
     assert not plain(q.question for q in gold) & plain(q.question for q in practice)
     assert not plain(p for q in gold for p in q.answer_text) & plain(
@@ -291,6 +310,26 @@ def test_practice_questions_have_their_own_right_passages():
         for g in gold
         if mostly_shared(right[p.id], right[g.id])
     ] == []
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
+def test_stored_pictures_have_files_and_symbols_have_their_row():
+    with SqliteStore.open(REAL_DB) as store:
+        signs = to_describe(store.figures(CRV))
+        assert [f.figure_id for f in signs if not (f.words or f.looks)] == []
+        for figure_id in store.figure_ids():
+            assert store.figure_bytes(figure_id)[8:12] == b"WEBP"
+        symbols = [
+            figure
+            for page in range(84, 118)
+            for figure in store.figures_on_page(CRV, page)
+            if figure.kind == "symbol"
+        ]
+        assert len(symbols) == 109
+        for symbol in symbols:
+            row = " ".join(re.findall(r"\w+", symbol.name)[:8])
+            assert row in " ".join(re.findall(r"\w+", store.get_chunk(symbol.chunk_id).text))
 
 
 @pytest.mark.integration

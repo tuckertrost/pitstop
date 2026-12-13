@@ -8,7 +8,8 @@ In order, cleaning:
 3. takes out running headers, footers, page numbers and side tabs: margin text that repeats
    on many pages, or margin text standing apart from the page's text in a style, or behind a
    symbol, that does (a breadcrumb header changes its words but not its size);
-4. translates symbol fonts, whose icons read as stray letters (see `glyphs.py`);
+4. translates symbol fonts, whose icons read as stray letters (see `glyphs.py`), also in the
+   names of figures;
 5. drops pages left blank, or saying they are intentionally blank;
 6. drops pages that look like another language;
 7. reads two-column pages column by column, and rejoins lines split at a hyphen.
@@ -342,7 +343,12 @@ def _translate_symbols(page: Page, unknown: Counter[tuple[str, str]]) -> Page:
                 lines.append(replace(line, spans=spans))
         if lines:
             blocks.append(_with_lines(block, lines))
-    return replace(page, text_blocks=tuple(blocks))
+    figures = []
+    for figure in page.figures:
+        # These lines are in the text above too, so their unknown symbols are counted already.
+        names = [replace(n, spans=translate(n.spans, Counter())) for n in figure.name_lines]
+        figures.append(replace(figure, name_lines=tuple(names)))
+    return replace(page, text_blocks=tuple(blocks), figures=tuple(figures))
 
 
 def _with_lines(block: TextBlock, lines: Sequence[Line]) -> TextBlock:

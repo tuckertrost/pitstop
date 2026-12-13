@@ -10,6 +10,11 @@
 # were taken out because their right passages were a gold question's. A few questions here are
 # close to each other: p55 and p88 both ask where the spare tire is.
 #
+# p92 to p111 are about warning lights and dashboard messages. They were written by looking at the
+# pictures, before any of the pictures had a description to search. `expected_figures` has words
+# from the name of the right picture. None is about the lights in the gold questions, though a few
+# share a page with one.
+#
 # Search does better on these than on the gold questions, so use the score to compare changes to
 # search, not to predict the gold score.
 
@@ -1044,3 +1049,280 @@
   key_facts:
     - "Manual seat: pull the lever up to raise it"
     - "Power seat: use the height switch"
+
+- id: crv-p92
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "There's a light on my dash that looks like a person with a big ball in their lap. What's wrong?"
+  expected_pages: [62, 89]
+  answer_text:
+    - "If a problem occurs in the airbag system, the SRS indicator will come on"
+    - "have the system checked by a dealer as soon as possible"
+    - "Comes on if a problem with any of the following is detected"
+  key_facts:
+    - "It's the airbag (SRS) light: there is a problem with the airbags or seat belt tensioners"
+    - "They may not work in a crash, so have a dealer check it as soon as possible"
+  expected_figures:
+    - "Supplemental Restraint System Indicator"
+
+- id: crv-p93
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What's the little red person with a stripe across their chest? It keeps flashing and dinging while I drive."
+  expected_pages: [43, 88]
+  answer_text:
+    - "Comes on and the beeper sounds if you are not wearing a seat belt"
+    - "The beeper will periodically sound and the indicator will blink while the vehicle is moving"
+  key_facts:
+    - "It's the seat belt reminder: the driver or front passenger isn't buckled"
+    - "If it stays on after both are buckled, have a dealer check it"
+  expected_figures:
+    - "Seat Belt Reminder Indicator"
+
+- id: crv-p94
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "A picture of a coffee cup popped up on my dash and the steering wheel shook. What does that mean?"
+  expected_pages: [115, 122, 123]
+  answer_text:
+    - "Appears if the vehicle is being driven in a manner consistent with drowsy or inattentive driving"
+    - "if the vehicle is being driven in a manner consistent with drowsy or inattentive driving"
+    - "Time For A Break message will appear, a beep will sound, and the steering wheel will vibrate"
+  key_facts:
+    - "The car thinks you may be tired or not paying attention"
+    - "Stop in a safe place and rest as long as you need"
+  expected_figures:
+    - "drowsy or inattentive driving"
+
+- id: crv-p95
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "There's a little thermometer sitting in water lit up on my screen. What do I do?"
+  expected_pages: [104, 631]
+  answer_text:
+    - "Appears when the engine coolant temperature gets abnormally high"
+    - "Engine Temperature Too Hot message appears on the driver information interface"
+    - "Immediately park the vehicle in a safe place"
+  key_facts:
+    - "The engine is overheating: park in a safe place right away and turn on the hazard lights"
+    - "If there is steam, turn the engine off and don't open the hood until it stops"
+  expected_figures:
+    - "engine coolant temperature gets abnormally high"
+
+- id: crv-p96
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "An orange light came on that looks like a car driving over a line. What is it?"
+  expected_pages: [96, 97, 98, 506]
+  answer_text:
+    - "Comes on if there is a problem with the RDM system"
+    - "Comes on when the RDM system shuts itself off"
+    - "The RDM system may automatically shut off and the indicator comes and stays on"
+  key_facts:
+    - "It's the Road Departure Mitigation light: the system has a problem or has shut itself off"
+    - "A dirty radar sensor or windshield, or a hot camera, can cause it. If it stays on, see a dealer"
+  expected_figures:
+    - "Road Departure Mitigation (RDM) Indicator"
+
+- id: crv-p97
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What's the light with one car bumping into another and a star over them?"
+  expected_pages: [100, 101, 102, 544, 546, 549]
+  answer_text:
+    - "Comes on if there is a problem with the CMBSTM"
+    - "Comes on when the CMBSTM shuts itself off"
+    - "(CMBSTM) Indicator | ●Indicator may come on temporarily when the Maximum Load Limit is exceeded"
+    - "the CMBSTM indicator will come and stay on under certain conditions"
+    - "The CMBSTM indicator in the instrument panel comes on"
+    - "the CMBSTM indicator will come on under certain conditions"
+    - "the CMBSTM indicator comes and stays on when"
+  key_facts:
+    - "It's the Collision Mitigation Braking System light: the system is off, has shut itself off, or has a problem"
+    - "A dirty camera or radar sensor can cause it. If it stays on, see a dealer"
+  expected_figures:
+    - "(CMBSTM) Indicator"
+
+- id: crv-p98
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "There's a blue light on my dash that looks like a bullet with lines coming off the back. What is it?"
+  expected_pages: [93]
+  answer_text:
+    - "Comes on when the high beam headlights are on"
+  key_facts:
+    - "Your high beams are on"
+  expected_figures:
+    - "High Beam Indicator"
+
+- id: crv-p99
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What's the headlight symbol with an A inside it?"
+  expected_pages: [93, 186]
+  answer_text:
+    - "Comes on when all the operating conditions of the Auto high-beam system are met"
+    - "the auto high-beam indicator comes on and the auto high-beam is activated"
+  key_facts:
+    - "Auto high-beam is active: it switches between high and low beams by itself"
+  expected_figures:
+    - "Auto High-beam System Indicator"
+
+- id: crv-p100
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What's the light that looks like a lamp with a squiggly line through its beams?"
+  expected_pages: [93, 185]
+  answer_text:
+    - "Comes on when the fog lights are on"
+    - "When the fog lights are on, the indicator in the instrument panel will be on"
+  key_facts:
+    - "The fog lights are on"
+  expected_figures:
+    - "Fog Light Indicator"
+
+- id: crv-p101
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What do the two little lamps pointing away from each other mean? They're green."
+  expected_pages: [93, 181]
+  answer_text:
+    - "Comes on when the light switch in a position other than OFF"
+    - "When the lights are on, the lights on indicator in the instrument panel will be on"
+  key_facts:
+    - "Your exterior lights are on"
+  expected_figures:
+    - "Lights On Indicator"
+
+- id: crv-p102
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "There's a picture of a car from above with its doors sticking out on my dash. What's it telling me?"
+  expected_pages: [40, 103]
+  answer_text:
+    - "Appears if any door or the tailgate is not completely closed"
+    - "a door and/or the tailgate is not completely closed"
+  key_facts:
+    - "A door or the tailgate isn't closed all the way"
+  expected_figures:
+    - "door or the tailgate is not completely closed"
+
+- id: crv-p103
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "The little gas pump is blinking but I just filled up. What's going on?"
+  expected_pages: [89]
+  answer_text:
+    - "Blinks if there is a problem with the fuel gauge"
+  key_facts:
+    - "Blinking means a problem with the fuel gauge. Have a dealer check it"
+  expected_figures:
+    - "Low Fuel Indicator"
+
+- id: crv-p104
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "What's the red box with a plus and a minus in it? It came on while I was driving."
+  expected_pages: [87, 633]
+  answer_text:
+    - "Comes on when the battery is not charging"
+    - "Comes on when the battery is not being charged"
+  key_facts:
+    - "The battery isn't charging"
+    - "Turn off the climate control and rear defogger to save power, and contact a dealer right away"
+    - "Don't turn off the engine if you stop for a moment"
+  expected_figures:
+    - "Charging System Indicator"
+
+- id: crv-p105
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "There's an i in a circle lit up on my dash. What does it want?"
+  expected_pages: [92, 103, 569]
+  answer_text:
+    - "Comes on along with a beep when a problem is detected"
+    - "to see the message again with the system message indicator on"
+    - "comes on along with the Maintenance Minder message"
+  key_facts:
+    - "There is a message for you on the driver information screen"
+    - "Press the display/information button to see it again"
+  expected_figures:
+    - "System Message Indicator"
+
+- id: crv-p106
+  vehicle_id: 2022-honda-cr-v
+  type: image
+  question: "My dash just says HOLD when I stop at a light. What is that?"
+  expected_pages: [86, 536]
+  answer_text:
+    - "Comes on when the automatic brake hold is activated"
+    - "The automatic brake hold indicator comes on"
+  key_facts:
+    - "Automatic brake hold is keeping the brakes on until you press the accelerator"
+  expected_figures:
+    - "Automatic Brake Hold Indicator"
+
+- id: crv-p107
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "My dash says critical failure detected, stop driving when safe. What do I do?"
+  expected_pages: [105]
+  answer_text:
+    - "Appears if there is something wrong with the vehicle while you are driving"
+  key_facts:
+    - "Immediately stop in a safe place"
+    - "Have the car checked by a dealer"
+  expected_figures:
+    - "something wrong with the vehicle"
+
+- id: crv-p108
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "It says shutter grille problem, power reduced. Can I still drive it?"
+  expected_pages: [103]
+  answer_text:
+    - "Appears if there is a problem with the shutter grille"
+  key_facts:
+    - "The engine's power is reduced, so you may not be able to accelerate or hold your speed"
+    - "Have a dealer check it"
+  expected_figures:
+    - "problem with the shutter grille"
+
+- id: crv-p109
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "What does it mean when it says all wheel drive temperature too hot?"
+  expected_pages: [117, 525]
+  answer_text:
+    - "Appears when the differential temperature is too high"
+    - "Stop until the system cools down"
+  key_facts:
+    - "The AWD system has overheated"
+    - "Stop in a safe place, put it in P and idle the engine until the message goes away. If it doesn't, see a dealer"
+  expected_figures:
+    - "differential temperature is too high"
+
+- id: crv-p110
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "The screen says starter system problem. How do I get it to start?"
+  expected_pages: [115]
+  answer_text:
+    - "Appears when the starter system has a problem"
+  key_facts:
+    - "Hold the start button for up to 15 seconds while pressing the brake pedal"
+    - "Then have a dealer check it"
+  expected_figures:
+    - "starter system has a problem"
+
+- id: crv-p111
+  vehicle_id: 2022-honda-cr-v
+  type: warning_light
+  question: "It's telling me to unlock wheel, push and rotate. Push what?"
+  expected_pages: [113]
+  answer_text:
+    - "Appears when the steering wheel is locked"
+  key_facts:
+    - "Press the ENGINE START/STOP button while turning the steering wheel left and right"
+  expected_figures:
+    - "steering wheel is locked"

@@ -39,9 +39,20 @@ class Scores:
 
 
 @dataclass(frozen=True)
+class FigureScores:
+    """Scores for the questions that expect a picture."""
+
+    count: int
+    recall: float  # share with a right picture among those of the top 5
+    pictures: float  # how many pictures that top 5 has, on average. More make it easier.
+    missed: tuple[QuestionResult, ...]
+
+
+@dataclass(frozen=True)
 class Summary:
     method: str
     overall: Scores
+    figures: FigureScores | None  # None if no question expects a picture
     by_type: dict[str, Scores]  # in the order the types first appear
     leaked: int  # results from another vehicle, over all questions
     median_seconds: float
@@ -59,6 +70,7 @@ def summarize(run: RetrievalRun) -> Summary:
     return Summary(
         method=run.method,
         overall=_scores(scored),
+        figures=_figure_scores([r for r in scored if r.question.expected_figures]),
         by_type={t: _scores([r for r in scored if r.question.type == t]) for t in types},
         leaked=sum(r.leaked for r in run.results),
         median_seconds=statistics.median(seconds),
@@ -94,6 +106,7 @@ def format_summary(
         "",
         f"- Right page in the top {TOP}: {_share(main.overall, main.overall.page_recall)}.{goal}",
         f"- Right passage in the top {TOP}: {_share(main.overall, main.overall.passage_recall)}.",
+        *_figures(main.figures),
         f"- MRR: {main.overall.page_mrr:.2f} by page, {main.overall.passage_mrr:.2f} by passage "
         "(1.00 means always first).",
         f"- Results from another car, in all searches: {sum(s.leaked for s in summaries)}.",
@@ -155,7 +168,28 @@ def _scores(results: Sequence[QuestionResult]) -> Scores:
     )
 
 
-def _share(scores: Scores, recall: float) -> str:
+def _figure_scores(results: Sequence[QuestionResult]) -> FigureScores | None:
+    if not results:
+        return None
+    return FigureScores(
+        count=len(results),
+        recall=recall_at(TOP, [r.figure for r in results]),
+        pictures=statistics.mean(r.pictures for r in results),
+        missed=tuple(r for r in results if r.figure is None or r.figure > TOP),
+    )
+
+
+def _figures(scores: FigureScores | None) -> Iterator[str]:
+    if scores is None:
+        return
+    missed = f" Missed: {', '.join(r.question.id for r in scores.missed)}." if scores.missed else ""
+    yield (
+        f"- Right picture with the top {TOP}: {_share(scores, scores.recall)} of the questions "
+        f"about one, among {scores.pictures:.0f} pictures on average.{missed}"
+    )
+
+
+def _share(scores: Scores | FigureScores, recall: float) -> str:
     return f"{round(recall * scores.count)} of {scores.count} ({recall:.0%})"
 
 
@@ -241,6 +275,7 @@ def _rows(run: RetrievalRun) -> Iterator[dict]:
             "question": r.question.question,
             "page_rank": r.hit.page if r.hit else None,
             "passage_rank": r.hit.passage if r.hit else None,
+            "figure_rank": r.figure,
             "leaked": r.leaked,
             "seconds": round(r.seconds, 4),
             "results": [

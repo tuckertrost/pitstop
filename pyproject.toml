@@ -49,6 +49,8 @@ dev = [
     "ruff>=0.17.6",
 ]
 ingest = [
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
     "pymupdf>=2.2",
     "tokenizers>=0.23.3",
 ]

@@ -232,3 +232,24 @@ def _starts_with(titles: list[str], crumbs: list[str]) -> bool:
 
 def _words(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", text)
+
+
+def test_crv_manual_figures(crv):
+    """Every warning light in the indicator tables has its symbol, with the right name."""
+    _, result = crv
+    figures = {page.printed_page: page.figures for page in result.pages}
+    lights = {
+        number: [f.name for f in figures[str(number)] if f.kind == "symbol"]
+        for number in range(84, 103)
+    }
+
+    # 42 rows. Automatic brake hold has one symbol for the U.S. and one for Canada.
+    assert sum(len(names) for names in lights.values()) == 43
+    assert all("Indicator" in name for names in lights.values() for name in names)
+    assert lights[91] == [
+        "Electric Power Steering (EPS) System Indicator",
+        "Low Tire Pressure/TPMS Indicator",
+    ]
+    # Three framed drawings down the left of "Opening the Hood".
+    assert [round(f.bbox[0]) for f in figures["574"]] == [37, 37, 37]
+    assert figures["641"] == ()  # fuse tables only

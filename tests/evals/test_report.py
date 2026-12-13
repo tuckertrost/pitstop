@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -99,6 +100,22 @@ def test_the_summary_shows_scores_and_names_the_misses():
     assert "- Came back 1: p. 641-642 | Fuses > Box A" in text
     assert "- Database: abc123" in text
     assert "crv-001" not in text
+
+
+def test_pictures_are_scored_for_the_questions_that_expect_one():
+    def about_a_picture(number, rank, pictures):
+        r = result(number, "image", 1, 1)
+        question = replace(r.question, expected_figures=("Horn",))
+        return replace(r, question=question, figure=rank, pictures=pictures)
+
+    results = [about_a_picture(1, 5, 4), about_a_picture(2, 6, 8), about_a_picture(3, None, 3)]
+    run = RetrievalRun("combined", (*results, replace(result(4, "fact", 1, 1), pictures=99)))
+
+    assert (
+        "- Right picture with the top 5: 1 of 3 (33%) of the questions about one, among 5 "
+        "pictures on average. Missed: crv-002, crv-003."
+    ) in format_summary([run], {})
+    assert "Right picture" not in format_summary([RUN], {})
 
 
 def test_the_target_is_reported_as_met():

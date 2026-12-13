@@ -26,13 +26,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from pitstop.core.models import Chunk
+from pitstop.core.models import Chunk, Figure
 from pitstop.core.store import Store
 
 ANSWERABLE_TYPES = ("fact", "procedure", "warning_light", "image", "variant")
@@ -40,7 +40,7 @@ DECLINE_TYPES = ("unanswerable", "wrong_vehicle")  # the manual doesn't hold the
 TYPES = ANSWERABLE_TYPES + DECLINE_TYPES
 
 ANSWER_FIELDS = ("expected_pages", "answer_text", "key_facts")
-FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS)
+FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS, "expected_figures")
 
 
 class GoldError(ValueError):
@@ -70,6 +70,7 @@ class GoldQuestion:
     expected_pages: tuple[int, ...] = ()  # printed page numbers; any one of them is right
     answer_text: tuple[str, ...] = ()  # short phrases from the manual; any one is enough
     key_facts: tuple[str, ...] = ()  # what a written answer must say, for the M5 evals
+    expected_figures: tuple[str, ...] = ()  # words from a right light's name, or from a message
 
     @property
     def must_decline(self) -> bool:
@@ -87,6 +88,19 @@ class GoldQuestion:
         """True if the chunk is on an expected page and contains the answer."""
         return self.on_expected_page(chunk) and any(
             contains(chunk.text, phrase) for phrase in self.answer_text
+        )
+
+    def expects_figure(self, figure: Figure) -> bool:
+        """True if this is the light or message the question is about.
+
+        A name only counts for symbols. A light's row also has the messages that can come with
+        it, and those have the light's name too. A message is known by the words on it. It can be
+        on any page: where a light's row runs on to the next page, the light is printed there again.
+        """
+        return any(
+            contains(figure.words, words)
+            or (figure.kind == "symbol" and contains(figure.name, words))
+            for words in self.expected_figures
         )
 
 
@@ -128,7 +142,8 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
     """Compare the questions with the stored manual. Returns the problems found, if any.
 
     Every expected page must be covered by a chunk that has one of the question's `answer_text`
-    phrases, and every phrase must be in a chunk that covers one of its pages.
+    phrases, and every phrase must be in a chunk that covers one of its pages. Expected figures
+    must be on one of the pages too.
     """
     problems = []
     known = {vehicle.vehicle_id for vehicle in store.list_vehicles()}
@@ -149,6 +164,14 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
         missing = [p for p in question.answer_text if not any(contains(t, p) for t in texts)]
         if len(missing) < len(question.answer_text):  # if all are, the pages were reported above
             problems += [f"{question.id}: {p!r} isn't on any of its pages" for p in missing]
+        figures = [f for page in chunks for f in store.figures_on_page(question.vehicle_id, page)]
+        problems += [
+            f"{question.id}: no light or message {words!r} is on its pages"
+            for words in question.expected_figures
+            if not any(
+                replace(question, expected_figures=(words,)).expects_figure(f) for f in figures
+            )
+        ]
     return problems
 
 
@@ -170,16 +193,17 @@ def _parse(entry: object, where: str, *, vehicle_id: str) -> GoldQuestion:
         expected_pages=_pages(entry, where),
         answer_text=_phrases(entry, "answer_text", where),
         key_facts=_phrases(entry, "key_facts", where),
+        expected_figures=_phrases(entry, "expected_figures", where),
     )
     if question.vehicle_id != vehicle_id:
         raise GoldError(f"{where}: 'vehicle_id' must match the file name, {vehicle_id!r}")
     if question.type not in TYPES:
         raise GoldError(f"{where}: 'type' must be one of: {', '.join(TYPES)}")
-    for name in ANSWER_FIELDS:
+    for name in (*ANSWER_FIELDS, "expected_figures"):
         filled = bool(getattr(question, name))
         if question.must_decline and filled:
             raise GoldError(f"{where}: a {question.type!r} question can't have '{name}'")
-        if not question.must_decline and not filled:
+        if name in ANSWER_FIELDS and not question.must_decline and not filled:
             raise GoldError(f"{where}: missing or empty '{name}'")
     return question
 

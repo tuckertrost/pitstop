@@ -11,7 +11,7 @@ from pitstop.core.models import ScoredChunk
 from pitstop.core.search import search_manual
 from pitstop.core.store import Store
 from pitstop.evals.gold import GoldQuestion
-from pitstop.evals.metrics import Hit, first_hit
+from pitstop.evals.metrics import TOP, Hit, first_figure, first_hit
 
 # How to search: as the apps do, or with only one of the two searches, to see what each adds.
 METHODS = ("combined", "meaning", "words")
@@ -24,6 +24,8 @@ class QuestionResult:
     results: tuple[ScoredChunk, ...]  # best first
     hit: Hit | None  # None for a question to decline: it has no right result
     seconds: float
+    figure: int | None = None  # rank of the first result with a right picture, if one is expected
+    pictures: int = 0  # how many different pictures the top results bring with them
 
     @property
     def leaked(self) -> int:
@@ -53,7 +55,18 @@ def run_retrieval(
         found = _search(store, embedder, question, method)
         seconds = clock() - start
         hit = None if question.must_decline else first_hit(question, found)
-        results.append(QuestionResult(question, tuple(found), hit, seconds))
+        figures = store.figures_for_chunks([r.chunk.chunk_id for r in found])
+        top = {r.chunk.chunk_id for r in found[:TOP]}
+        results.append(
+            QuestionResult(
+                question,
+                tuple(found),
+                hit,
+                seconds,
+                figure=first_figure(question, found, figures),
+                pictures=len({f.figure_id for f in figures if f.chunk_id in top}),
+            )
+        )
     return RetrievalRun(method, tuple(results))
 
 

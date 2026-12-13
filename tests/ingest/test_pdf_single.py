@@ -129,7 +129,7 @@ def test_table_areas_are_found_only_when_asked_for(make_pdf):
     path = make_pdf([[Text(40, 60, "Fuses"), table]])
 
     [without] = read_pdf(path, source_file="m.pdf")
-    [with_tables] = read_pdf(path, source_file="m.pdf", tables=True)
+    [with_tables] = read_pdf(path, source_file="m.pdf", layout=True)
 
     assert without.table_areas == ()
     [(x0, y0, x1, y1)] = with_tables.table_areas
