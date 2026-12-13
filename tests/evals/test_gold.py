@@ -233,17 +233,21 @@ def test_the_repo_sets_load(path):
     assert load_gold(path)
 
 
-def test_practice_questions_are_not_gold_questions():
+def test_practice_questions_do_not_copy_gold_questions():
     """Tuning on the practice set must not be tuning on the test."""
+
+    def plain(texts) -> set[str]:
+        return {" ".join(re.findall(r"\w+", text.casefold())) for text in texts}
+
     gold = load_gold(REPO_GOLD / f"{CRV}.yaml")
     practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
 
-    assert len(practice) == 90
+    assert len(practice) == 89
     assert not {q.id for q in gold} & {q.id for q in practice}
-    assert not {q.question.casefold() for q in gold} & {q.question.casefold() for q in practice}
-    assert not {p for q in gold for p in q.answer_text} & {
+    assert not plain(q.question for q in gold) & plain(q.question for q in practice)
+    assert not plain(p for q in gold for p in q.answer_text) & plain(
         p for q in practice for p in q.answer_text
-    }
+    )
 
 
 def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
@@ -259,6 +263,34 @@ def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
 def test_the_repo_sets_match_the_stored_manual(path):
     with SqliteStore.open(REAL_DB) as store:
         assert check_gold(load_gold(path), store) == []
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
+def test_practice_questions_have_their_own_right_passages():
+    """A long table can answer two different questions, but most of the passages can't be shared."""
+    gold = [q for q in load_gold(REPO_GOLD / f"{CRV}.yaml") if not q.must_decline]
+    practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
+    with SqliteStore.open(REAL_DB) as store:
+        right = {
+            q.id: {
+                chunk.chunk_id
+                for page in q.expected_pages
+                for chunk in store.chunks_on_page(CRV, page)
+                if q.is_answered_by(chunk)
+            }
+            for q in [*gold, *practice]
+        }
+
+    def mostly_shared(a: set[str], b: set[str]) -> bool:
+        return len(a & b) > min(len(a), len(b)) / 2
+
+    assert [
+        f"{p.id} and {g.id}"
+        for p in practice
+        for g in gold
+        if mostly_shared(right[p.id], right[g.id])
+    ] == []
 
 
 @pytest.mark.integration
