@@ -2,10 +2,12 @@ import json
 
 import pytest
 
+from pitstop.core.models import Vehicle
 from pitstop.core.tools import ToolError, ToolResult
 from pitstop.llm.toolbox import Toolbox
 
 CRV = "2022-honda-cr-v"
+CAR = Vehicle(CRV, 2022, "Honda", "CR-V")
 
 
 class RecordingTools:
@@ -14,8 +16,8 @@ class RecordingTools:
     def __init__(self) -> None:
         self.calls = []
 
-    def search_manual(self, vehicle_id, question):
-        return self._record(vehicle_id, question)
+    def search_manual(self, vehicle_id, question, owners_words=None):
+        return self._record(vehicle_id, question, owners_words)
 
     def get_recalls(self, vehicle_id):
         return self._record(vehicle_id)
@@ -41,7 +43,7 @@ def tools():
 
 @pytest.fixture
 def toolbox(tools):
-    return Toolbox(tools, CRV)
+    return Toolbox(tools, CAR)
 
 
 def test_the_tools_are_described_for_the_model(toolbox):
@@ -54,6 +56,7 @@ def test_the_tools_are_described_for_the_model(toolbox):
         "get_known_issues",
         "get_specs",
         "lookup_trouble_code",
+        "another_car",
     ]
     assert described["search_manual"]["parameters"] == {
         "type": "object",
@@ -67,15 +70,21 @@ def test_the_tools_are_described_for_the_model(toolbox):
 
 def test_the_model_is_never_asked_for_the_car(toolbox):
     for schema in toolbox.schemas:
-        assert "vehicle_id" not in schema["function"]["parameters"]["properties"]
+        assert not {"vehicle_id", "owners_words"} & set(
+            schema["function"]["parameters"]["properties"]
+        )
 
 
 @pytest.mark.parametrize(
     ("name", "arguments", "called"),
     [
-        ("search_manual", {"question": "oil"}, (CRV, "oil")),
-        ("search_manual", {"question": "oil", "vehicle_id": "2021-toyota-rav4"}, (CRV, "oil")),
-        ("search_manual", {"question": 12}, (CRV, "12")),
+        ("search_manual", {"question": "oil"}, (CRV, "oil", "Mine?")),
+        (
+            "search_manual",
+            {"question": "oil", "vehicle_id": "2021-toyota-rav4", "owners_words": "x"},
+            (CRV, "oil", "Mine?"),
+        ),
+        ("search_manual", {"question": 12}, (CRV, "12", "Mine?")),
         ("get_recalls", {}, (CRV,)),
         ("get_recalls", {"question": "Any recalls?"}, (CRV,)),
         ("get_known_issues", {}, (CRV, None)),
@@ -86,7 +95,7 @@ def test_the_model_is_never_asked_for_the_car(toolbox):
     ],
 )
 def test_a_tool_runs_for_the_chosen_car_only(toolbox, tools, name, arguments, called):
-    assert toolbox.run(name, json.dumps(arguments)).text == "found"
+    assert toolbox.run(name, json.dumps(arguments), "Mine?").text == "found"
     assert tools.calls == [called]
 
 
@@ -111,3 +120,46 @@ def test_a_wrong_call_is_explained_to_the_model(toolbox, tools, name, arguments,
     with pytest.raises(ToolError, match=message):
         toolbox.run(name, arguments)
     assert tools.calls == []
+
+
+# --- another car ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "car", ["2021 Toyota RAV4", "2023 Honda CR-V", "2022 Honda CR-V Hybrid", "Honda Accord", "PHEV"]
+)
+def test_a_question_about_another_car_is_not_answered(toolbox, car):
+    result = toolbox.run("another_car", json.dumps({"car": car}))
+
+    assert "only about the 2022 Honda CR-V (gas version)" in result.text
+    assert result.chunks == ()
+
+
+@pytest.mark.parametrize("car", ["2022 Honda CR-V", "2022 honda cr-v (gas, AWD, EX-L)"])
+def test_another_version_of_the_same_car_is_not_another_car(toolbox, car):
+    with pytest.raises(ToolError, match="That is the owner's car"):
+        toolbox.run("another_car", json.dumps({"car": car}))
+
+
+def test_for_a_hybrid_the_gas_version_is_no_different(tools):
+    hybrid = Toolbox(tools, Vehicle("x", 2022, "Toyota", "Prius", power=("hybrid",)))
+
+    with pytest.raises(ToolError, match="owner's car"):
+        hybrid.run("another_car", '{"car": "2022 Toyota Prius Hybrid"}')
+    assert hybrid.run("another_car", '{"car": "2022 Toyota Prius plug-in hybrid"}').text
+
+
+@pytest.mark.parametrize(
+    ("question", "car"),
+    [
+        ("How do I fold the seats in a 2023 CR-V?", "2023 CR-V"),
+        ("what oil does my 2019 honda crv take", "2019 honda crv"),
+        ("How much oil does my 2022 CR-V take?", ""),
+        ("I bought this CR-V in 2023.", ""),
+        ("How much oil does it take?", ""),
+        ("Is it like the 2022 CR-V or the 2021 CR-V?", "2021 CR-V"),
+        ("What about the 2019 CR-Vs?", "2019 CR-V"),
+    ],
+)
+def test_this_model_in_another_year_is_noticed(toolbox, question, car):
+    assert toolbox.names_another_year(question) == car

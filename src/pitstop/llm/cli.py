@@ -54,7 +54,7 @@ def main(
             raise StoreError(f"Unknown vehicle {args.vehicle_id!r}. In the database: {known}.")
 
         with open_tools(settings, embedder=embedder) as tools:
-            toolbox = Toolbox(tools, vehicle.vehicle_id)
+            toolbox = Toolbox(tools, vehicle)
             figures_dir = settings.data_dir / "figures"
 
             def reply_to(question: str, earlier: Sequence[Turn] = ()) -> Answer:

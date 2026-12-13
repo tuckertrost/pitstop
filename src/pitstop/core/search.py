@@ -11,6 +11,9 @@ the top.
 
 Both also look through the descriptions of warning lights and dashboard messages. One that
 matches brings up the chunk that explains it, not a result of its own.
+
+A chat model rewords a question before it searches, which often helps and sometimes loses the word
+that mattered. So the owner's own words can be searched too, and all four lists merged.
 """
 
 from __future__ import annotations
@@ -30,9 +33,18 @@ class UnknownVehicleError(StoreError):
 
 
 def search_manual(
-    store: Store, embedder: Embedder, vehicle_id: str, question: str, k: int = 8
+    store: Store,
+    embedder: Embedder,
+    vehicle_id: str,
+    question: str,
+    k: int = 8,
+    *,
+    other_words: str = "",
 ) -> list[ScoredChunk]:
-    """The `k` chunks of this vehicle's manual that best match the question, best first."""
+    """The `k` chunks of this vehicle's manual that best match the question, best first.
+
+    `other_words` is the same question asked in another way. Both are searched.
+    """
     if not question.strip():
         raise ValueError("the question is empty")
     if embedder.info != store.embedding_info:
@@ -44,13 +56,14 @@ def search_manual(
         known = ", ".join(v.vehicle_id for v in store.list_vehicles()) or "none"
         raise UnknownVehicleError(f"Unknown vehicle {vehicle_id!r}. In the database: {known}.")
 
-    [embedding] = embedder.embed([question])
-    return merge_by_rank(
-        [
-            store.vector_search(vehicle_id, embedding, CANDIDATES),
-            store.keyword_search(vehicle_id, question, CANDIDATES),
-        ]
-    )[:k]
+    wordings = [question]
+    if other_words.strip() and other_words != question:
+        wordings.append(other_words)
+    results = []
+    for words, embedding in zip(wordings, embedder.embed(wordings), strict=True):
+        results.append(store.vector_search(vehicle_id, embedding, CANDIDATES))
+        results.append(store.keyword_search(vehicle_id, words, CANDIDATES))
+    return merge_by_rank(results)[:k]
 
 
 def merge_by_rank(results: Sequence[Sequence[ScoredChunk]]) -> list[ScoredChunk]:

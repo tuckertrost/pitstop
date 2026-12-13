@@ -118,7 +118,7 @@ Answers are written by a language model. By default that's one on your own compu
 uv run --env-file .env pitstop-chat 2022-honda-cr-v "How do I reset the tire pressure light?"
 ```
 
-Leave the question out to have a conversation. An answer takes 10 to 60 seconds on a laptop. You
+Leave the question out to have a conversation. An answer takes 10 to 75 seconds on a laptop. You
 see each lookup as the model makes it, and under the answer the pages and records it read. If the
 answer cites a page the model didn't read, there's a warning. Check anything that matters on the
 page it cites: the model can still get things wrong.

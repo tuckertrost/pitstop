@@ -202,9 +202,11 @@ def test_passages_come_with_their_pages_and_pictures(make_tools):
     result = make_tools().search_manual(CRV, "tire pressure")
 
     assert result.text == (
-        "[2022-honda-cr-v p. 594-595] Tires > Checking\n"
+        "From the owner's manual of the 2022 Honda CR-V:\n\n"
+        "(owner's manual p. 594-595) Tires > Checking\n"
         "Measure the tire pressure when the tire is cold.\n"
-        "Pictures: honda/a1b2c3 (Low Tire Pressure/TPMS Indicator), "
+        "Pictures: honda/a1b2c3 (Low Tire Pressure/TPMS Indicator: A horseshoe with an "
+        "exclamation point.), "
         'honda/d4e5f6 (message "Tire Pressures Low")'
     )
     assert [r.chunk.page_start for r in result.chunks] == [594]
@@ -217,6 +219,37 @@ def test_each_passage_lists_only_its_own_pictures(store):
     with_pictures = [p for p in text.split("\n\n") if "Pictures:" in p]
     assert len(text.split("\n\n")) > 1
     assert len(with_pictures) == 1 and "p. 594" in with_pictures[0]
+
+
+def test_the_owners_words_are_searched_too(store):
+    embedder = FakeEmbedder()
+
+    Tools(store, embedder, no_vins).search_manual(CRV, "tire pressure", "Are my tires flat?")
+
+    assert embedder.texts == ["tire pressure", "Are my tires flat?"]
+
+
+def test_lights_and_messages_come_with_their_looks(make_tools):
+    tools = make_tools(figures=(LIGHT, replace(MESSAGE, looks="A coffee cup.")))
+
+    text = tools.search_manual(CRV, "tire pressure").text
+
+    assert "Indicator: A horseshoe" in text
+    assert '(message "Tire Pressures Low": A coffee cup.)' in text
+
+
+def test_a_searched_word_that_is_in_no_passage_is_pointed_out(make_tools):
+    """The torque of a wheel nut was given for a "wheel bearing nut"."""
+
+    def note(question: str) -> str:
+        last = make_tools().search_manual(CRV, question).text.split("\n\n")[-1]
+        return last if last.startswith("None of these") else ""
+
+    assert "mentions: rotor. If" in note("tire rotor pressure")
+    assert note("tires pressures") == ""
+    assert note("orange tire") == ""  # the manual is printed in gray
+    assert note("horseshoe tire") == ""  # how a picture looks counts too
+    assert note("something horrible happened yesterday near some tire shop") == ""
 
 
 def test_an_empty_question_is_refused(make_tools):
@@ -235,7 +268,7 @@ def test_a_car_without_a_manual_finds_nothing(make_tools):
 def test_a_light_is_found_by_its_id_or_name(make_tools, asked):
     result = make_tools().get_figure(CRV, asked)
 
-    assert "[2022-honda-cr-v p. 594] Low Tire Pressure/TPMS Indicator, figure ID honda/a1b2c3" in (
+    assert "(owner's manual p. 594) Low Tire Pressure/TPMS Indicator, figure ID honda/a1b2c3" in (
         result.text
     )
     assert "What it looks like: A horseshoe with an exclamation point." in result.text

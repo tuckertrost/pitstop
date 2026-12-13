@@ -58,6 +58,13 @@ MAX_BULLETINS_IN_OVERVIEW = 12
 MAX_EXAMPLES = 3
 EXAMPLE_CHARS = 250
 MAX_OTHER_FIGURES = 5
+# With the model's wording and the owner's, 10 passages had the answer to 106 of the 111 practice
+# questions on the manual. The model's wording alone, with 8, had 97.
+MAX_PASSAGES = 10
+# A search this short names what it's looking for, so a word that's missing matters: the "bearing"
+# in "wheel bearing nut torque". A longer one describes something, and some words always are.
+MAX_WORDS_IN_A_NAME = 4
+COLORS = {"amber", "blue", "green", "orange", "red", "white", "yellow"}  # manuals are often gray
 
 CODE_PATTERN = re.compile(r"[PBCU][0-3][0-9A-F]{3}")
 MAKERS_OWN_CODE = re.compile(r"[PBCU]1|[BCU]2|P30|P31|P32|P33")
@@ -174,36 +181,57 @@ class Tools:
 
     # --- the manual --------------------------------------------------------------------------
 
-    def search_manual(self, vehicle_id: str, question: str) -> ToolResult:
+    def search_manual(
+        self, vehicle_id: str, question: str, owners_words: str | None = None
+    ) -> ToolResult:
         """Search the car's owner's manual. Use it for how things work, warning lights and
         messages, maintenance, fluids and amounts, tires, fuses, bulbs and settings.
 
         Search in the words a manual would use: "windshield wiper blade replacement" instead of
         "new wipers". To find a light by its looks, describe its shape. If nothing that comes
         back answers the question, search again in other words before you give up.
+        `owners_words` is the owner's question exactly as they asked it. It's searched too.
 
-        Each passage starts with its page, such as [2030-make-model p. 123]. Cite the pages you
-        use, and copy numbers exactly. Passages that don't answer the question can be ignored.
+        Each passage starts with its page, such as (owner's manual p. 123). Cite the pages you
+        use in that form, and copy numbers exactly. Passages that don't answer the question can be
+        ignored.
         """
-        self._vehicle(vehicle_id)
+        vehicle = self._vehicle(vehicle_id)
         if not question.strip():
             raise ToolError("The question is empty. Say what to search for.")
-        found = search_manual(self._store, self._embedder, vehicle_id, question)
+        found = search_manual(
+            self._store,
+            self._embedder,
+            vehicle_id,
+            question,
+            MAX_PASSAGES,
+            other_words=owners_words or "",
+        )
         if not found:
             return ToolResult("Nothing found. Search again in other words.")
         figures = self._store.figures_for_chunks([result.chunk.chunk_id for result in found])
-        passages = []
+        passages = [f"From the owner's manual of the {vehicle.name}:"]
         for result in found:
             chunk = result.chunk
-            lines = [f"[{vehicle_id} {chunk.pages}] {chunk.heading_path}", chunk.text]
+            lines = [f"(owner's manual {chunk.pages}) {chunk.heading_path}", chunk.text]
             pictures = [
-                f"{figure.figure_id} ({_label(figure)})"
+                f"{figure.figure_id} ({_label(figure)}{_looks(figure)})"
                 for figure in figures
                 if figure.chunk_id == chunk.chunk_id
             ]
             if pictures:
                 lines.append(f"Pictures: {', '.join(pictures)}")
             passages.append("\n".join(lines))
+        read = " ".join(f"{r.chunk.heading_path} {r.chunk.text}" for r in found)
+        read += " ".join(f" {figure.name} {figure.looks}" for figure in figures)
+        words = _key_words(question)
+        absent = [w for w in words if w not in COLORS and not _mentions([w], read)]
+        if absent and len(words) <= MAX_WORDS_IN_A_NAME:
+            passages.append(
+                f"None of these passages mentions: {', '.join(absent)}. If one of those "
+                "words names the part in question, they're about another part, so don't give "
+                "their numbers or steps for it."
+            )
         return ToolResult("\n\n".join(passages), chunks=tuple(found), figures=tuple(figures))
 
     def get_figure(self, vehicle_id: str, figure: str) -> ToolResult:
@@ -224,7 +252,10 @@ class Tools:
             )
         best = matches[0]
         page = f"p. {best.page}" if best.page is not None else f"PDF p. {best.source_page}"
-        lines = [f"[{vehicle_id} {page}] {_label(best)}, figure ID {best.figure_id}"]
+        lines = [
+            f"From the owner's manual of the {vehicle.name}:",
+            f"(owner's manual {page}) {_label(best)}, figure ID {best.figure_id}",
+        ]
         if best.words:
             lines.append(f"Words in it: {best.words}")
         if best.looks:
@@ -311,7 +342,10 @@ class Tools:
             for tsb in bulletins
         ]
         if words and not bulletins:
-            lines.append("Before saying there are none, try another word, such as the part's name.")
+            lines.append(
+                "Before saying there are none, try another word, such as the part's name. For how "
+                "to look after the car or repair damage, use search_manual."
+            )
         lines.append(NOT_VERIFIED)
         return ToolResult("\n".join(lines), records=tuple(map(_tsb_id, bulletins)))
 
@@ -439,6 +473,11 @@ def _label(figure: Figure) -> str:
     if _is_message(figure):
         return f'message "{shorten(figure.words, 80, placeholder=" ...")}"'
     return shorten(figure.name, 80, placeholder=" ...") or "drawing"
+
+
+def _looks(figure: Figure) -> str:
+    """How it looks. Without that, the model can only guess which light in a table is meant."""
+    return f": {figure.looks}" if figure.looks else ""
 
 
 def _is_message(figure: Figure) -> bool:

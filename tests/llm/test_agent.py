@@ -27,9 +27,14 @@ class FakeToolbox:
     def __init__(self, *results: ToolResult | ToolError) -> None:
         self.results = list(results)
         self.calls = []
+        self.owners_words = []
 
-    def run(self, name, arguments):
+    def names_another_year(self, question):
+        return "2019 CR-V" if "2019" in question else ""
+
+    def run(self, name, arguments, owners_words=""):
         self.calls.append((name, json.loads(arguments)))
+        self.owners_words.append(owners_words)
         result = self.results.pop(0) if self.results else ToolResult("more")
         if isinstance(result, ToolError):
             raise result
@@ -54,12 +59,59 @@ def test_the_model_looks_something_up_and_then_answers():
     assert answer.steps == (Step("search_manual", '{"question": "oil"}', FOUND.text, FOUND),)
     assert seen == list(answer.steps)
     assert (answer.chunks, answer.records) == (FOUND.chunks, ("R1",))
-    call, result = model.seen[1][-2:]
+    call, result, check = model.seen[1][-3:]
     assert call["tool_calls"][0]["function"] == {
         "name": "search_manual",
         "arguments": '{"question": "oil"}',
     }
     assert result == {"role": "tool", "tool_call_id": "call-0", "content": FOUND.text}
+    # The results are long, so the question is repeated after them.
+    assert check["role"] == "user" and 'The owner asked: "How much oil?"' in check["content"]
+
+
+def test_the_question_is_repeated_only_after_the_latest_results():
+    again = ("search_manual", {"question": "engine oil amount"})
+    model = FakeModel(asks_for(SEARCH), asks_for(again), Reply("3 quarts."))
+
+    ask(model)
+
+    asked = [sum("The owner asked" in str(m["content"]) for m in seen) for seen in model.seen]
+    assert asked == [0, 1, 1]
+
+
+def test_the_owners_own_words_go_with_the_first_search_only():
+    again = ("search_manual", {"question": "engine oil amount"})
+    toolbox = FakeToolbox(ToolResult("none", records=("R1",)), FOUND)
+    model = FakeModel(asks_for(("get_recalls", {})), asks_for(SEARCH), asks_for(again), Reply("3."))
+
+    ask(model, toolbox)
+
+    assert toolbox.owners_words == ["How much oil?", "How much oil?", ""]
+
+
+def test_this_model_in_another_year_is_refused_without_asking_the_model():
+    model = FakeModel(Reply("I only have the 2022."))
+    toolbox = FakeToolbox(ToolResult("Not here."))
+
+    answer = answer_question(model, toolbox, CAR, "How much oil does a 2019 CR-V take?")
+
+    assert toolbox.calls == [("another_car", {"car": "2019 CR-V"})]
+    assert answer.text == "I only have the 2022."
+
+
+def test_taking_this_car_for_another_is_not_a_lookup():
+    model = FakeModel(
+        asks_for(("another_car", {"car": "2022 Honda CR-V AWD"})),
+        Reply("I can't help."),
+        asks_for(SEARCH),
+        Reply("3 quarts."),
+    )
+
+    answer = ask(model, FakeToolbox(ToolError("That is the owner's car."), FOUND))
+
+    assert answer.text == "3 quarts."
+    assert model.seen[1][0]["content"] == system_prompt(CAR, FIND)
+    assert model.seen[1][-1]["role"] == "tool"  # nothing to check an answer against yet
 
 
 def test_the_rules_for_writing_come_only_after_a_lookup():
@@ -104,12 +156,69 @@ def test_several_lookups_in_one_round():
     assert [m["tool_call_id"] for m in model.seen[1] if m["role"] == "tool"] == ["call-0", "call-1"]
 
 
+NOT_THERE = "The manual doesn't cover that."
+
+
+def test_one_more_search_before_giving_up():
+    again = ("search_manual", {"question": "engine oil amount"})
+    model = FakeModel(asks_for(SEARCH), Reply(NOT_THERE), asks_for(again), Reply("3 quarts."))
+
+    answer = ask(model, FakeToolbox(FOUND, FOUND))
+
+    assert answer.text == "3 quarts."
+    # The order has to come last: with the usual check after it, a real model ignored it.
+    assert model.seen[2][-1]["content"] == agent.TRY_AGAIN
+
+
+def test_giving_up_twice_is_accepted():
+    again = ("search_manual", {"question": "engine oil amount"})
+    model = FakeModel(asks_for(SEARCH), Reply(NOT_THERE), asks_for(again), Reply(NOT_THERE))
+
+    assert ask(model, FakeToolbox(FOUND, FOUND)).text == NOT_THERE
+
+
+def test_a_model_that_will_not_search_again_keeps_its_first_answer():
+    """A real one filled the second answer with the torque of another part."""
+    model = FakeModel(asks_for(SEARCH), Reply(NOT_THERE), Reply("30 lbf-ft for the drain bolt."))
+
+    assert ask(model).text == NOT_THERE
+
+
+def test_giving_up_after_two_kinds_of_lookups_is_accepted():
+    model = FakeModel(asks_for(("get_known_issues", {})), asks_for(SEARCH), Reply(NOT_THERE))
+
+    assert ask(model, FakeToolbox(FOUND, FOUND)).text == NOT_THERE
+
+
+def test_only_the_manual_is_searched_again():
+    model = FakeModel(asks_for(("get_specs", {})), Reply("The results don't mention horsepower."))
+
+    assert ask(model).text == "The results don't mention horsepower."
+
+
+@pytest.mark.parametrize(
+    ("text", "gives_up"),
+    [
+        ("The owner's manual does not provide the part number.", True),
+        ("The manual doesn’t cover how to bleed the brakes.", True),
+        ("That isn't it. The results do not mention a price.", True),
+        ("I couldn't find anything about the paint code.", True),
+        ("I can't find it.", True),
+        ("No, don't drive with the tailgate open (owner's manual p. 79).", False),
+        ("The screen does not return to normal until you press the button.", False),
+        ("See the manual. The light isn't a problem.", False),
+    ],
+)
+def test_answers_that_nothing_was_found(text, gives_up):
+    assert bool(agent.NOT_FOUND.search(text)) == gives_up
+
+
 def test_a_lookup_that_fails_is_explained_to_the_model():
     model = FakeModel(asks_for(SEARCH), asks_for(("get_recalls", {})), Reply("Done."))
 
     answer = ask(model, FakeToolbox(ToolError("The question is empty."), FOUND))
 
-    assert model.seen[1][-1]["content"] == "Error: The question is empty."
+    assert model.seen[1][-2]["content"] == "Error: The question is empty."
     assert answer.steps[0].result is None
     assert answer.chunks == FOUND.chunks
 
@@ -121,7 +230,7 @@ def test_the_same_lookup_is_not_run_twice():
     ask(model, toolbox)
 
     assert len(toolbox.calls) == 1
-    assert model.seen[2][-1]["content"] == agent.NOTHING_NEW
+    assert model.seen[2][-2]["content"] == agent.NOTHING_NEW
 
 
 def test_a_model_that_keeps_looking_has_to_answer_in_the_end():
@@ -243,6 +352,27 @@ def test_pictures_are_shown_if_the_answer_marks_them_or_the_model_fetched_them()
     assert Answer("[figure honda/123456]", (searched,)).figures == ()  # made up
     assert "figure" not in Answer(marked, (searched,)).text
     assert "Add air." in Answer(marked, (searched,)).text
+
+
+@pytest.mark.parametrize(
+    "mark",
+    [
+        "[figure honda/a1b2c3]",
+        "[figure: honda/a1b2c3]",
+        "[honda/a1b2c3]",
+        "![Tire light](honda/a1b2c3)",
+        "![honda/a1b2c3](honda/a1b2c3)",
+        "(figure honda/a1b2c3)",
+        "(figure ID: honda/a1b2c3)",
+        "honda/a1b2c3",
+    ],
+)
+def test_a_picture_is_recognized_however_the_model_marks_it(mark):
+    searched = Step("search_manual", "", "", ToolResult("", figures=(TIRE_LIGHT,)))
+    answer = Answer(f"It's this light: {mark}\nSee it (p. 12) [note].", (searched,))
+
+    assert answer.figures == (TIRE_LIGHT,)
+    assert answer.text == "It's this light:\nSee it (p. 12) [note]."
 
 
 def test_the_prompts_do_not_give_away_the_test():

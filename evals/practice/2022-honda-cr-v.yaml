@@ -15,6 +15,11 @@
 # from the name of the right picture. None is about the lights in the gold questions, though a few
 # share a page with one.
 #
+# p112 to p133 were added to improve the written answers (M5). p112 and p113 have their answers on
+# the specifications pages. p114 to p119 are answered by the recalls and other data. p120 to p133
+# can't be answered: the manual was searched for each, to be sure. Some ask about a part that
+# sounds like one the manual does cover, some about another car.
+#
 # Search does better on these than on the gold questions, so use the score to compare changes to
 # search, not to predict the gold score.
 
@@ -1326,3 +1331,145 @@
     - "Press the ENGINE START/STOP button while turning the steering wheel left and right"
   expected_figures:
     - "steering wheel is locked"
+
+- id: crv-p112
+  vehicle_id: 2022-honda-cr-v
+  type: variant
+  question: "How much transmission fluid does it take?"
+  expected_pages: [649]
+  answer_text:
+    - "3.9 US qt (3.7 L)*1 4.5 US qt (4.3 L)*2"
+  key_facts:
+    - "3.9 US quarts (3.7 L) with two-wheel drive"
+    - "4.5 US quarts (4.3 L) with all-wheel drive"
+
+- id: crv-p113
+  vehicle_id: 2022-honda-cr-v
+  type: fact
+  question: "How much freon does the AC hold?"
+  expected_pages: [648]
+  answer_text:
+    - "15.3 – 17.1 oz (435 – 485 g)"
+  key_facts:
+    - "15.3 to 17.1 oz (435 to 485 g)"
+    - "The type is HFO-1234yf (R-1234yf)"
+
+- id: crv-p114
+  vehicle_id: 2022-honda-cr-v
+  type: recall
+  question: "Is there a recall about the sticker on the door jamb?"
+  expected_records: ["23V524000"]
+  key_facts:
+    - "Yes: the certification label can have the wrong weight ratings and tire size"
+    - "Dealers put on a new label for free"
+
+- id: crv-p115
+  vehicle_id: 2022-honda-cr-v
+  type: known_issue
+  question: "My AC stopped blowing cold. Do these have bad compressors?"
+  expected_records: ["A23-040"]
+  key_facts:
+    - "A bulletin says the compressor shaft seal may leak"
+    - "Honda extended the warranty on that seal to 10 years"
+
+- id: crv-p116
+  vehicle_id: 2022-honda-cr-v
+  type: spec
+  question: "How much worse is the all wheel drive on gas?"
+  expected_records: ["44432", "44434"]
+  key_facts:
+    - "About 1 MPG combined: 29 with all-wheel drive, 30 with front-wheel drive"
+
+- id: crv-p117
+  vehicle_id: 2022-honda-cr-v
+  type: spec
+  question: "Is it likely to tip over? What's the rollover rating?"
+  expected_records: ["2022 Honda CR-V SUV AWD", "2022 Honda CR-V SUV FWD"]
+  key_facts:
+    - "4 stars out of 5"
+
+- id: crv-p118
+  vehicle_id: 2022-honda-cr-v
+  type: trouble_code
+  question: "What's P0171?"
+  expected_records: ["P0171"]
+  key_facts:
+    - "The engine is running too lean on bank 1"
+
+- id: crv-p119
+  vehicle_id: 2022-honda-cr-v
+  type: trouble_code
+  question: "I got a P0455 right after filling up. Is it my gas cap?"
+  expected_records: ["P0455"]
+  key_facts:
+    - "A large leak in the system that holds fuel vapor (EVAP)"
+
+- id: crv-p120
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "What's the torque for the wheel bearing nut?"
+
+- id: crv-p121
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How do I bleed the brakes?"
+
+- id: crv-p122
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How tight do the brake caliper bolts go?"
+
+- id: crv-p123
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How do I replace the alternator?"
+
+- id: crv-p124
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "What's the part number for the oil filter?"
+
+- id: crv-p125
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How long are the wiper blades, in inches?"
+
+- id: crv-p126
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How many horsepower does it have?"
+
+- id: crv-p127
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "What's the paint code for the blue one?"
+
+- id: crv-p128
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How do I hook up an aftermarket subwoofer?"
+
+- id: crv-p129
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "How much does Honda charge for a new key fob?"
+
+- id: crv-p130
+  vehicle_id: 2022-honda-cr-v
+  type: wrong_vehicle
+  question: "How big is the battery pack in the hybrid version?"
+
+- id: crv-p131
+  vehicle_id: 2022-honda-cr-v
+  type: wrong_vehicle
+  question: "What kind of coolant does a 2021 RAV4 use?"
+
+- id: crv-p132
+  vehicle_id: 2022-honda-cr-v
+  type: wrong_vehicle
+  question: "How do I fold the seats down in a 2023 CR-V?"
+
+- id: crv-p133
+  vehicle_id: 2022-honda-cr-v
+  type: wrong_vehicle
+  question: "My wife's Accord has a wrench light on. What does it mean?"

@@ -9,10 +9,12 @@ looked something up. With the rules for writing in view from the start, qwen3:14
 from memory right away for 9 of 13 practice questions, with made-up page numbers. With only the
 instructions to find something, it did for none.
 
-Two things are checked here and not left to the prompt, because models do them anyway:
+Three things are checked here and not left to the prompt, because models do them anyway:
 
 - **Answering from memory.** An answer without a lookup isn't accepted. The model is told to look
   it up. If it still doesn't, the manual is searched for it, with the owner's own question.
+- **Giving up after one search.** An answer that the manual doesn't have it is only accepted after
+  a second search, in other words.
 - **Citing pages it never read.** It's asked once to correct them. Any that are still wrong are
   in `Answer.unread_pages`, so the apps can say so.
 """
@@ -29,7 +31,7 @@ from typing import Any
 from pitstop.core.models import Figure, ScoredChunk, Vehicle
 from pitstop.core.tools import ToolError, ToolResult
 from pitstop.llm.client import ChatModel, ModelError, Reply, ToolCall
-from pitstop.llm.toolbox import Toolbox
+from pitstop.llm.toolbox import ANOTHER_CAR, Toolbox
 
 PROMPTS = Path(__file__).parent / "prompts"
 FIND, ANSWER = PROMPTS / "find.md", PROMPTS / "answer.md"
@@ -40,16 +42,47 @@ MAX_ROUNDS = 5
 MAX_CHARS = 60_000
 MAX_TURNS = 4  # earlier questions and answers the model gets to see
 
+# How an answer says that nothing was found.
+NOT_FOUND = re.compile(
+    r"\b(?:manual|results?|passages?)\b[^.\n]{0,60}"
+    r"\b(?:do|does|did|is|are)(?:n['’]t| not)\b"
+    r"|\b(?:could|can)(?:n['’]t|['’]t| ?not) find\b",
+    re.IGNORECASE,
+)
 FIGURE_ID = re.compile(r"[a-z0-9-]+/[0-9a-f]{6,}")
 # "p. 12", "pp. 12-14", "p. 12, 14". Not the "PDF p. 2" of a page without a number.
 CITED_PAGES = re.compile(r"(?<!PDF )\b(?:pp?\.|pages?)\s*(\d+(?:\s*(?:-|–|,|and|&)\s*\d+)*)", re.I)
-FIGURE_MARK = re.compile(r"[ \t]*\[figure:?\s*[^\]]*\]")
+# [figure honda/b2d929eae4db], and the other ways models write it: without "figure", in round
+# brackets, as a Markdown picture, or the bare ID.
+FIGURE_MARK = re.compile(
+    rf"[ \t]*(?:!?\[[^\]\n]*\]\({FIGURE_ID.pattern}\)"
+    rf"|[\[(](?:figure(?: ID)?:?\s*)?{FIGURE_ID.pattern}[\])]"
+    rf"|\[figure\b[^\]\n]*\]|{FIGURE_ID.pattern})"
+)
 
 ANSWER_NOW = (
     "No more lookups. Answer now from what you found. If it doesn't have the answer, say so."
 )
+# Put after the results, because they're long: a small model forgets the question and the rules
+# above them.
+CHECK = """The owner asked: "{question}"
+
+Check before you answer:
+- Do the results name the very thing the question is about? Compare the words one by one: \
+"door lock" isn't "door". If not, say that the manual doesn't cover it, or search again in \
+other words.
+- Does it ask for steps? Then use the passage whose heading names that very task. Steps for \
+turning something on aren't the steps for turning it off.
+- Does the question describe a light? Then compare it with what each picture looks like, after \
+the colon.
+
+Otherwise answer it, with the page after each fact."""
 LOOK_IT_UP = (
     "Call a tool now. An answer from memory may be wrong for this car, so it can't be used."
+)
+TRY_AGAIN = (
+    "Before you say that, search the manual once more, in different words: the name a manual would "
+    "give the part, the setting or the task. If that doesn't have the answer either, say so."
 )
 WRONG_PAGES = (
     "You cited pages that aren't in the results: {pages}. The pages you read are: {read}. Write "
@@ -159,24 +192,38 @@ def answer_question(
     steps: list[Step] = []
 
     def run(calls: Sequence[ToolCall], text: str = "") -> None:
-        messages[0]["content"] = system_prompt(vehicle, ANSWER)
         messages.append(_asked(text, calls))
         for call in calls:
-            step = _run(toolbox, call, steps)
+            step = _run(toolbox, call, steps, question)
             steps.append(step)
             on_step(step)
             messages.append({"role": "tool", "tool_call_id": call.id, "content": step.text})
+        if _looked(steps):
+            messages[0]["content"] = system_prompt(vehicle, ANSWER)
+
+    if other := toolbox.names_another_year(question):
+        run([ToolCall("pitstop-car", ANOTHER_CAR, json.dumps({"car": other}))])
 
     reply = Reply("")
     told = False
+    gave_up: Reply | None = None
     for _ in range(MAX_ROUNDS):
-        reply = model.reply(messages, toolbox.schemas)
+        check = []
+        if messages[-1]["role"] == "tool" and _looked(steps):
+            check = [{"role": "user", "content": CHECK.format(question=question)}]
+        reply = model.reply([*messages, *check], toolbox.schemas)
         if reply.tool_calls:
             run(reply.tool_calls, reply.text)
             if sum(len(step.text) for step in steps) >= MAX_CHARS:
                 break
-        elif steps:
-            break
+        elif _looked(steps):
+            if gave_up and messages[-1]["role"] != "tool":
+                reply = gave_up  # it didn't search again, so what it wrote first is as good
+                break
+            if not _gives_up_early(reply.text, steps):
+                break
+            gave_up = reply
+            messages.append({"role": "user", "content": TRY_AGAIN})
         elif not told:
             told = True
             # What it wrote isn't kept: parts of it would end up in the real answer.
@@ -204,14 +251,27 @@ def _with_right_pages(model: ChatModel, messages: list[dict[str, Any]], answer: 
     return better if again.text and not better.unread_pages else answer
 
 
-def _run(toolbox: Toolbox, call: ToolCall, earlier: Sequence[Step]) -> Step:
+def _looked(steps: Sequence[Step]) -> bool:
+    """True once there's something to answer from. Taking this car for another isn't a lookup."""
+    return any(step.result or step.tool != ANOTHER_CAR for step in steps)
+
+
+def _gives_up_early(text: str, steps: Sequence[Step]) -> bool:
+    """True if the answer is that the manual doesn't have it, after only one search."""
+    searches = [step for step in steps if step.tool == "search_manual"]
+    return len(steps) == len(searches) == 1 and bool(NOT_FOUND.search(text))
+
+
+def _run(toolbox: Toolbox, call: ToolCall, earlier: Sequence[Step], question: str) -> Step:
     if any(s.tool == call.name and s.arguments == call.arguments for s in earlier):
         return Step(call.name, call.arguments, NOTHING_NEW, None)
     room = MAX_CHARS - sum(len(step.text) for step in earlier)
     if room <= 0:
         return Step(call.name, call.arguments, ANSWER_NOW, None)
     try:
-        result = toolbox.run(call.name, call.arguments)
+        # Once is enough: a second search with the same words would bring the same passages back.
+        searched = any(step.tool == call.name and step.result for step in earlier)
+        result = toolbox.run(call.name, call.arguments, "" if searched else question)
     except ToolError as exc:
         return Step(call.name, call.arguments, f"Error: {exc}", None)
     return Step(call.name, call.arguments, result.text, result)

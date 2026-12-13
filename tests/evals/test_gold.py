@@ -297,7 +297,7 @@ def test_practice_questions_do_not_copy_gold_questions():
     gold = load_gold(REPO_GOLD / f"{CRV}.yaml")
     practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
 
-    assert len(practice) == 109
+    assert len(practice) == 131
     assert not {q.id for q in gold} & {q.id for q in practice}
     assert not plain(q.question for q in gold) & plain(q.question for q in practice)
     assert not plain(p for q in gold for p in q.answer_text) & plain(

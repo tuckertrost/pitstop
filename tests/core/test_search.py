@@ -49,6 +49,26 @@ def test_keyword_search_finds_codes_the_embeddings_know_nothing_about(store):
     assert 606 in [r.chunk.page_start for r in results]
 
 
+def test_the_owners_own_words_are_searched_too(store):
+    """A model that rewords a question can lose the word that mattered."""
+
+    def score_of_606(other_words: str) -> float:
+        embedder = FakeEmbedder()
+        found = search_manual(store, embedder, CRV, "tire", k=20, other_words=other_words)
+        assert embedder.texts == ["tire", other_words]
+        return next(r.score for r in found if r.chunk.page_start == 606)
+
+    # The fake embedder sees no difference between these two, so only the keyword search does.
+    assert score_of_606("CR2032") > score_of_606("XY9999")
+
+
+@pytest.mark.parametrize("other", ["", "  ", "tire pressure"])
+def test_the_same_words_again_change_nothing(store, other):
+    alone = search_manual(store, FakeEmbedder(), CRV, "tire pressure")
+
+    assert search_manual(store, FakeEmbedder(), CRV, "tire pressure", other_words=other) == alone
+
+
 def test_k_limits_the_results(store):
     assert len(search_manual(store, FakeEmbedder(), CRV, "tire", k=1)) == 1
 

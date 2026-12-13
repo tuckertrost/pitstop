@@ -2,39 +2,101 @@
 
 The car is chosen before the chat starts. The model isn't told the tools need a `vehicle_id`: it's
 filled in here. So the model can't misspell it, and can't look in another car's manual.
+
+There's one tool more, `another_car`, for a question about a car that isn't this one. A small model
+picks the right tool more reliably than it follows a rule about which questions to refuse.
 """
 
 from __future__ import annotations
 
 import inspect
 import json
+import re
 from types import NoneType
 from typing import Any, get_args, get_type_hints
 
+from pitstop.core.models import Vehicle
 from pitstop.core.tools import TOOLS, ToolError, ToolResult, Tools
 
+FILLED_IN = ("self", "vehicle_id", "owners_words")  # not for the model to choose
 # The car is already chosen, so the tools that find one aren't offered.
 OFFERED = tuple(n for n in TOOLS if n not in ("list_supported_vehicles", "identify_vehicle"))
+ANOTHER_CAR = "another_car"
+OTHER_POWER = re.compile(r"hybrid|plug-?in|electric|diesel|hydrogen|\b[ph]?ev\b")
 JSON_TYPES = {str: "string", int: "integer"}
 
 
 class Toolbox:
     """The tools, for one car."""
 
-    def __init__(self, tools: Tools, vehicle_id: str) -> None:
+    def __init__(self, tools: Tools, vehicle: Vehicle) -> None:
         self._tools = tools
-        self.vehicle_id = vehicle_id
-        self.schemas = [_schema(name) for name in OFFERED]
+        self._vehicle = vehicle
+        self._car = f"{vehicle.name} ({' and '.join(vehicle.power)} version)"
+        self.schemas = [*(_schema(name) for name in OFFERED), _another_car_schema(self._car)]
 
-    def run(self, name: str, arguments: str) -> ToolResult:
-        """Run a tool as the model asked. Raises ToolError, with a message for the model."""
+    def run(self, name: str, arguments: str, owners_words: str = "") -> ToolResult:
+        """Run a tool as the model asked. Raises ToolError, with a message for the model.
+
+        `owners_words` is the owner's question, for the manual to be searched for that too.
+        """
+        if name == ANOTHER_CAR:
+            return self._another_car(arguments)
         if name not in OFFERED:
             raise ToolError(f"There is no tool {name!r}. The tools are: {', '.join(OFFERED)}.")
         given = _read(name, arguments)
         method = getattr(self._tools, name)
-        if "vehicle_id" in inspect.signature(method).parameters:
-            given["vehicle_id"] = self.vehicle_id
+        filled_in = {"vehicle_id": self._vehicle.vehicle_id, "owners_words": owners_words}
+        given |= {
+            key: filled_in[key] for key in inspect.signature(method).parameters if key in filled_in
+        }
         return method(**given)
+
+    def names_another_year(self, question: str) -> str:
+        """This model in another year, such as "2019 CR-V", if the question names one, else "".
+
+        The model often misses these: the rest of the question fits this car so well.
+        """
+        model = r"[\W_]*".join(re.escape(part) for part in re.findall(r"\w+", self._vehicle.model))
+        make = re.escape(self._vehicle.make)
+        named = re.findall(
+            rf"\b((?:19|20)\d\d\s+(?:{make}\s+)?{model})s?\b", question, re.IGNORECASE
+        )
+        return next((car for car in named if not car.startswith(str(self._vehicle.year))), "")
+
+    def _another_car(self, arguments: str) -> ToolResult:
+        vehicle = self._vehicle
+        asked = arguments.casefold()
+        same = (str(vehicle.year), vehicle.make.casefold(), vehicle.model.casefold())
+        for power in vehicle.power:
+            asked = asked.replace(power.casefold(), "")
+        if all(part in asked for part in same) and not OTHER_POWER.search(asked):
+            raise ToolError(
+                f"That is the owner's car: the {self._car}, with any engine, drive type or trim. "
+                "Use another tool to answer."
+            )
+        return ToolResult(
+            f"There is nothing here about that car, only about the {self._car}. So the answer is "
+            "that you can't look up the other car here. Don't give this car's answer instead, and "
+            "don't say whether the other car exists. But if the question is about the owner's "
+            "car, and the other one is only mentioned, use another tool to answer it."
+        )
+
+
+def _another_car_schema(car: str) -> dict[str, Any]:
+    description = (
+        f"Use this when the question is about a car other than the {car}: another make or model, "
+        "another model year, or a hybrid, plug-in or electric version."
+    )
+    which = {"type": "string", "description": "the car the question is about"}
+    return {
+        "type": "function",
+        "function": {
+            "name": ANOTHER_CAR,
+            "description": description,
+            "parameters": {"type": "object", "properties": {"car": which}, "required": ["car"]},
+        },
+    }
 
 
 def _options(name: str) -> dict[str, tuple[type, bool]]:
@@ -47,7 +109,7 @@ def _options(name: str) -> dict[str, tuple[type, bool]]:
             option.default is inspect.Parameter.empty,
         )
         for option in inspect.signature(method).parameters.values()
-        if option.name not in ("self", "vehicle_id")
+        if option.name not in FILLED_IN
     }
 
 
@@ -82,7 +144,7 @@ def _read(name: str, arguments: str) -> dict[str, Any]:
 
     if not options:
         return {}  # models like to repeat the question here, which does no harm
-    given.pop("vehicle_id", None)  # it isn't the model's to choose
+    given = {key: value for key, value in given.items() if key not in FILLED_IN}
     if unknown := [key for key in given if key not in options]:
         known = ", ".join(options) or "none"
         raise ToolError(f"{name} has no argument {unknown[0]!r}. Its arguments: {known}.")
