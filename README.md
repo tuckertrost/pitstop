@@ -81,6 +81,16 @@ to `data/models`. Running it again replaces that vehicle's data:
 uv run pitstop-ingest build --vehicles 2022-honda-cr-v
 ```
 
+`build` also stores what the warning lights and dashboard messages look like. Those descriptions
+are kept in `descriptions/{brand}.yaml`. For a new manual, a vision model on your computer can
+draft them, about 10 seconds each. Check the drafts against the pictures in
+`data/reports/{vehicle_id}-descriptions.html`, correct them, set `checked: true`, and run `build`
+again. Drafts that aren't checked aren't used:
+
+```bash
+VISION_MODEL=gemma3:27b uv run pitstop-ingest describe --vehicles 2022-honda-cr-v
+```
+
 Then search it. This prints the chunks that best match, with their page numbers and headings:
 
 ```bash

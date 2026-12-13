@@ -1,14 +1,18 @@
 import pytest
 from fakes import FakeEmbedder
+from PIL import Image
 
 from pitstop.config import PROJECT_ROOT
 from pitstop.core.models import Document
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.ingest.build import final_chunks, store_manual
 from pitstop.ingest.chunking import DraftChunk
+from pitstop.ingest.descriptions import Description
+from pitstop.ingest.figures import Crop
 from pitstop.ingest.loaders import ManualLoadError
 from pitstop.ingest.normalize import clean_manual
-from pitstop.ingest.pages import Manual, Page
+from pitstop.ingest.pages import Figure, Line, Manual, Page, Span, TextBlock
+from pitstop.ingest.picture_files import PictureFolder
 from pitstop.vehicles import load_vehicles
 
 
@@ -48,4 +52,35 @@ def test_a_manual_with_no_text_is_refused(tmp_path):
     cleaning = clean_manual(Manual((), ()))
 
     with store, pytest.raises(ManualLoadError, match="nothing was stored"):
-        store_manual(vehicle, cleaning, [], [], store, embedder)
+        store_manual(vehicle, cleaning, [], [], {}, store, embedder)
+
+
+def test_only_checked_descriptions_are_stored(tmp_path):
+    """A draft may name the wrong warning."""
+    [vehicle] = [v for v in load_vehicles(PROJECT_ROOT / "vehicles.yaml") if v.year == 2022]
+    line = Line((Span("Comes on when fuel is low.", "Sans", 9, False),), (60, 100, 200, 110))
+    page = Page(1, "a.pdf", 0, "89", 596, 420, (TextBlock((line,), line.bbox),), ())
+    crops = [
+        Crop(page, Figure((0, 0, 9, 9), "symbol"), Image.new("RGB", (9, 9), colour))
+        for colour in ("black", "white")
+    ]
+    good, bad = (PictureFolder(tmp_path / "ids", "Honda").add(crop.image) for crop in crops)
+    descriptions = {
+        good: Description(good, "", "Hood Open", "A car.", checked=True),
+        bad: Description(bad, "", "CHECK ENGINE", "A box."),
+    }
+    embedder = FakeEmbedder()
+
+    with SqliteStore.build(tmp_path / "pitstop.db", embedder.info) as store:
+        stored = store_manual(
+            vehicle,
+            clean_manual(Manual((page,), ())),
+            [draft(1, 1, ("89", "89"))],
+            crops,
+            descriptions,
+            store,
+            embedder,
+        )
+
+        assert store.figures(vehicle.vehicle_id) == stored
+    assert [(f.words, f.looks) for f in stored] == [("Hood Open", "A car."), ("", "")]

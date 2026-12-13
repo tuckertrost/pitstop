@@ -1,11 +1,13 @@
 import io
 from textwrap import dedent
 
+import PIL.Image
 import pytest
 from fakes import FakeEmbedder
 from pdf_builder import Image, Text, build_pdf, manual_page
 
 from pitstop.config import Settings
+from pitstop.core.models import Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.ingest.cli import main
 
@@ -183,3 +185,62 @@ def test_build_with_another_model_fails_before_the_slow_work(settings, capsys):
     assert exit_info.value.code == 2
     assert "Delete it and build every vehicle again" in capsys.readouterr().err
     assert other.texts == []
+
+
+# --- describe -------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def stored_light(settings) -> Settings:
+    """A database with one warning light, and its picture."""
+    crv, embedder = "2022-honda-cr-v", FakeEmbedder()
+    light = Figure("honda/a1", crv, None, "symbol", "Low Fuel Indicator", 89, "m.pdf", 91, 9, 9)
+    with SqliteStore.build(settings.db_path, embedder.info) as store:
+        store.replace_vehicle(Vehicle(crv, 2022, "Honda", "CR-V"), [], [], [], [light])
+        folder = store.figures_dir / "honda"
+    folder.mkdir(parents=True)
+    PIL.Image.new("RGB", (9, 9)).save(folder / "a1.webp")
+    return settings
+
+
+def test_describe_adds_drafts_once_and_shows_them(settings, stored_light):
+    asked = []
+
+    def vision(image, name):
+        asked.append(name)
+        return "", "A gas pump."
+
+    out = io.StringIO()
+    assert main(["describe"], settings=settings, out=out, vision=vision) == 0
+    file = settings.vehicles_file.parent / "descriptions" / "honda.yaml"
+    assert f"1 new drafts in {file}" in out.getvalue()
+    assert "0 of 1 descriptions checked" in out.getvalue()
+    report = settings.data_dir / "reports" / "2022-honda-cr-v-descriptions.html"
+    assert "A gas pump." in report.read_text()
+
+    file.write_text(file.read_text().replace("checked: false", "checked: true"))
+    out = io.StringIO()
+    assert main(["describe"], settings=settings, out=out, vision=vision) == 0
+    assert "new drafts" not in out.getvalue()
+    assert "1 of 1 descriptions checked" in out.getvalue()
+    assert asked == ["Low Fuel Indicator"]
+
+
+def test_describe_needs_a_model_to_be_chosen(settings, stored_light, capsys):
+    with pytest.raises(SystemExit):
+        main(["describe"], settings=settings)
+
+    assert "VISION_MODEL is not set" in capsys.readouterr().err
+
+
+def test_a_mistake_in_the_descriptions_stops_the_build_early(settings, capsys):
+    folder = settings.vehicles_file.parent / "descriptions"
+    folder.mkdir()
+    (folder / "honda.yaml").write_text("- {figure: a}")
+    embedder = FakeEmbedder()
+
+    with pytest.raises(SystemExit):
+        build(settings, embedder)
+
+    assert "honda.yaml entry 1" in capsys.readouterr().err
+    assert embedder.texts == []

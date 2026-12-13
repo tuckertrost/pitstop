@@ -26,7 +26,7 @@ from pitstop.core.models import Chunk, Document, EmbeddingInfo, Figure, ScoredCh
 from pitstop.core.store import StoreError
 
 # Raise this when the tables change, so a file with the old ones is refused with a clear message.
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 # The vector table's size is set by the embedding model, hence the {dims}.
 SCHEMA = """
@@ -70,7 +70,9 @@ CREATE TABLE chunks (
 CREATE TABLE figures (              -- a picture, stored once and shared across vehicles
   figure_id    TEXT PRIMARY KEY,    -- "honda/3f9a1c04d2e7", for figures/honda/3f9a1c04d2e7.webp
   width        INTEGER NOT NULL,
-  height       INTEGER NOT NULL
+  height       INTEGER NOT NULL,
+  words        TEXT NOT NULL,       -- the words in it, and how it looks; '' if not described
+  looks        TEXT NOT NULL
 );
 
 CREATE TABLE figure_occurrences (   -- each place a picture is printed, in the manual's order
@@ -203,11 +205,15 @@ class SqliteStore:
     def figures_on_page(self, vehicle_id: str, page: int) -> list[Figure]:
         return self._figures("o.vehicle_id = ? AND o.page = ?", (vehicle_id, page))
 
+    def figures(self, vehicle_id: str) -> list[Figure]:
+        """All of a vehicle's pictures, in the manual's order."""
+        return self._figures("o.vehicle_id = ?", (vehicle_id,))
+
     def _figures(self, where: str, values: Sequence[object]) -> list[Figure]:
         columns = ", ".join(f"o.{name}" for name in OCCURRENCE_COLUMNS.split(", "))
         rows = self._db.execute(
             f"""
-            SELECT {columns}, f.width, f.height
+            SELECT {columns}, f.width, f.height, f.words, f.looks
             FROM figure_occurrences o JOIN figures f ON f.figure_id = o.figure_id
             WHERE {where}
             ORDER BY o.rowid
@@ -362,8 +368,10 @@ class SqliteStore:
                 [(c.chunk_id, vehicle_id, c.heading_path, c.text) for c in chunks],
             )
             db.executemany(
-                "INSERT OR IGNORE INTO figures VALUES (?, ?, ?)",
-                [(f.figure_id, f.width, f.height) for f in figures],
+                # A picture shared with another vehicle is there already. Its words may be new.
+                "INSERT INTO figures VALUES (?, ?, ?, ?, ?) ON CONFLICT (figure_id) "
+                "DO UPDATE SET words = excluded.words, looks = excluded.looks",
+                [(f.figure_id, f.width, f.height, f.words, f.looks) for f in figures],
             )
             db.executemany(
                 f"INSERT INTO figure_occurrences ({OCCURRENCE_COLUMNS}) "

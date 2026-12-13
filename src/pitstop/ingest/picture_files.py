@@ -26,12 +26,17 @@ GRID = 128  # pictures are compared as this many squares across and down
 MAX_DIFFERENCE = 75
 
 
+def brand_folder(brand: str) -> str:
+    """A brand's name as used in file names: "mercedes-benz"."""
+    return re.sub(r"[^a-z0-9]+", "-", brand.lower()).strip("-")
+
+
 class PictureFolder:
     """One brand's picture files. `in_use` are the figure IDs of the brand's other vehicles."""
 
     def __init__(self, root: Path, brand: str, in_use: Collection[str] = ()) -> None:
         self._root = root
-        self._brand = re.sub(r"[^a-z0-9]+", "-", brand.lower()).strip("-")
+        self._brand = brand_folder(brand)
         self._known: list[tuple[str, tuple[int, int], np.ndarray]] = []
         for figure_id in sorted(in_use):
             path = self._path(figure_id)

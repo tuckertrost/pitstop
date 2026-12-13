@@ -191,6 +191,17 @@ def test_a_picture_is_kept_while_any_vehicle_uses_it(store):
     assert left == [("honda/shared",)]
 
 
+def test_a_shared_picture_gets_the_newest_description(store):
+    civic = "2022-honda-civic"
+    add(store, chunk(1, "Text."), figures=[figure("a1", words="Hood Opn")])
+    fixed = figure("a1", vehicle_id=civic, words="Hood Open", looks="A car.")
+
+    add(store, chunk(1, "Text.", civic), vehicle_id=civic, figures=[fixed])
+
+    assert store.figures(civic) == [fixed]
+    assert [(f.words, f.looks) for f in store.figures(CRV)] == [("Hood Open", "A car.")]
+
+
 def test_only_stored_pictures_can_be_read(path, store):
     add(store, chunk(1, "Text."), figures=[figure("a1"), figure("lost")])
     folder = path.parent / "figures" / "honda"

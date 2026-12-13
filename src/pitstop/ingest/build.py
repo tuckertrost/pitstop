@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
-from dataclasses import asdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, replace
 
 from pitstop.core.embedding import Embedder
 from pitstop.core.models import Chunk, Document, Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.ingest.chunking import DraftChunk
+from pitstop.ingest.descriptions import Description
 from pitstop.ingest.figure_links import link_figure
 from pitstop.ingest.figures import Crop
 from pitstop.ingest.loaders import ManualLoadError
@@ -23,14 +24,14 @@ def store_manual(
     cleaning: CleaningResult,
     drafts: Sequence[DraftChunk],
     crops: Iterable[Crop],
+    descriptions: Mapping[str, Description],
     store: SqliteStore,
     embedder: Embedder,
 ) -> list[Figure]:
     """Embed a manual's chunks and store them, replacing what was stored for the vehicle.
 
-    Its pictures are stored too, and returned.
-
-    The pictures are saved first and old ones deleted last, so the database never points to a
+    Its pictures are stored too, with the descriptions that someone has checked, and returned.
+    They are saved first and old ones deleted last, so the database never points to a
     file that isn't there, even if this fails halfway.
 
     A manual with no chunks is refused, so a bad file can't wipe out a good one.
@@ -52,7 +53,7 @@ def store_manual(
     embeddings = embedder.embed([chunk.embed_text for chunk in drafts])
     others = store.figure_ids(except_vehicle=vehicle.vehicle_id)
     folder = PictureFolder(store.figures_dir, vehicle.make, others)
-    figures = [_stored(crop, folder, drafts, chunks) for crop in crops]
+    figures = [_described(_stored(crop, folder, drafts, chunks), descriptions) for crop in crops]
     store.replace_vehicle(
         Vehicle(
             vehicle_id=vehicle.vehicle_id,
@@ -87,6 +88,13 @@ def _stored(
         width=crop.image.width,
         height=crop.image.height,
     )
+
+
+def _described(figure: Figure, descriptions: Mapping[str, Description]) -> Figure:
+    found = descriptions.get(figure.figure_id)
+    if not found or not found.checked:
+        return figure
+    return replace(figure, words=found.words, looks=found.looks)
 
 
 def final_chunks(

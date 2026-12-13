@@ -73,6 +73,8 @@ class Figure:
     source_page: int
     width: int  # pixels
     height: int
+    words: str = ""  # the words in it, such as "Shift To Park"; "" if it has none
+    looks: str = ""  # how it looks, for those who don't know it; "" if not described
 
     @property
     def storage_key(self) -> str:

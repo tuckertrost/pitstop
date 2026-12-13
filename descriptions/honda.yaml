@@ -1,0 +1,886 @@
+# What the pictures in this brand's manuals look like. `pitstop-ingest describe` adds drafts by a
+# vision model. Compare each with its picture, correct it, and set `checked: true`. Only checked
+# ones are used. See src/pitstop/ingest/descriptions.py.
+#
+# words: the words on the light or screen, copied exactly, with " / " between two messages. Leave
+# out the manual's own labels, such as "U.S." or "(Amber)".
+# looks: what is drawn, without colours. Leave it empty if the picture is too blurry to tell.
+
+- figure: honda/b511691ff2cf
+  printed: 2022-honda-cr-v p. 84
+  words: BRAKE
+  looks: In the U.S., just the word. In Canada, an exclamation point inside a circle, with a curved
+    line on each side, like parentheses.
+  checked: true
+
+- figure: honda/a92d22b5f45a
+  printed: 2022-honda-cr-v p. 84
+  words: 'Release Parking Brake / WARNING: Brake Fluid Low / Brake System Problem'
+  looks: Three messages, each with a small exclamation point inside a circle and a curved line on
+    each side, like parentheses, above the word BRAKE.
+  checked: true
+
+- figure: honda/d50f01b3da04
+  printed: 2022-honda-cr-v p. 85
+  words: Brake System Problem / Electric Parking Brake Problem / Brake Hold System Problem
+  looks: Three messages. In the U.S. each has a small box with the words BRAKE SYSTEM. In Canada it's
+    an exclamation point inside a circle, with a curved line on each side, like parentheses.
+  checked: true
+
+- figure: honda/0082bf0f4530
+  printed: 2022-honda-cr-v p. 85
+  words: BRAKE SYSTEM
+  looks: In the U.S., just the words. In Canada, an exclamation point inside a circle, with a curved
+    line on each side, like parentheses.
+  checked: true
+
+- figure: honda/169f3705f883
+  printed: 2022-honda-cr-v p. 85
+  words: Drive Carefully. Systems Initializing...
+  looks: A small car seen from behind, with wavy skid marks under it.
+  checked: true
+
+- figure: honda/9ffcf8255845
+  printed: 2022-honda-cr-v p. 86
+  words: BRAKE SYSTEM
+  looks: In the U.S., just the words. In Canada, an exclamation point inside a circle, with a curved
+    line on each side, like parentheses.
+  checked: true
+
+- figure: honda/6c8a233e1d90
+  printed: 2022-honda-cr-v p. 86
+  words: Brake Hold System Standby
+  looks: A small box with the words BRAKE HOLD.
+  checked: true
+
+- figure: honda/e9780b1c59c2
+  printed: 2022-honda-cr-v p. 86
+  words: BRAKE HOLD
+  looks: The two words inside an outlined box with rounded top corners.
+  checked: true
+
+- figure: honda/2b1f8e0661c6
+  printed: 2022-honda-cr-v p. 86
+  words: HOLD
+  looks: The word inside a solid box with rounded bottom corners.
+  checked: true
+
+- figure: honda/137a1befdfae
+  printed: 2022-honda-cr-v p. 86
+  words: A
+  looks: A letter A inside a circle, with a curved line on each side, like parentheses.
+  checked: true
+
+- figure: honda/c46fda5f35e1
+  printed: 2022-honda-cr-v p. 87
+  words: Check Engine Oil Level
+  looks: A small oil can with a spout.
+  checked: true
+
+- figure: honda/e40117d86f17
+  printed: 2022-honda-cr-v p. 87
+  words: ''
+  looks: An old-fashioned oil can with a handle and a long spout, and a drop falling from the tip.
+    It can look like a genie lamp or a watering can.
+  checked: true
+
+- figure: honda/00c7f3446b9e
+  printed: 2022-honda-cr-v p. 87
+  words: Emissions System Problem
+  looks: A small outline of an engine.
+  checked: true
+
+- figure: honda/e930a6451592
+  printed: 2022-honda-cr-v p. 87
+  words: ''
+  looks: 'The outline of an engine, seen from the side: a blocky shape with a fan on the left and
+    a bar on top. It can look like a submarine or a helicopter.'
+  checked: true
+
+- figure: honda/57f59325518f
+  printed: 2022-honda-cr-v p. 87
+  words: 12 Volt Battery Charging System Problem
+  looks: A small car battery.
+  checked: true
+
+- figure: honda/bdf5f8d49d76
+  printed: 2022-honda-cr-v p. 87
+  words: '- +'
+  looks: 'A car battery: a box with two small posts on top, and a minus sign and a plus sign inside.'
+  checked: true
+
+- figure: honda/ed0156b2de73
+  printed: 2022-honda-cr-v p. 88
+  words: ''
+  looks: A letter that shows the gear you're in, such as P, R, N or D. The manual prints the letters
+    on top of each other.
+  checked: true
+
+- figure: honda/5a5ef3721ad3
+  printed: 2022-honda-cr-v p. 88
+  words: ''
+  looks: The letter of the gear you're in, which blinks. The manual prints several letters on top
+    of each other.
+  checked: true
+
+- figure: honda/41e9196941da
+  printed: 2022-honda-cr-v p. 88
+  words: Transmission System Problem
+  looks: A small gear wheel with an exclamation point inside.
+  checked: true
+
+- figure: honda/07eed59dfa1f
+  printed: 2022-honda-cr-v p. 88
+  words: Fasten Seat Belt / Fasten Passenger's Seat Belt
+  looks: A small person wearing a seat belt.
+  checked: true
+
+- figure: honda/0b3038cde337
+  printed: 2022-honda-cr-v p. 88
+  words: ''
+  looks: A seated person seen from the front, with a round head and a belt across the chest and lap.
+  checked: true
+
+- figure: honda/a267bc16e931
+  printed: 2022-honda-cr-v p. 89
+  words: Fuel Low / Fuel Gauge System Problem
+  looks: A small gas pump.
+  checked: true
+
+- figure: honda/4bc80e97a7c2
+  printed: 2022-honda-cr-v p. 89
+  words: ''
+  looks: A gas pump with a hose and nozzle on its right side.
+  checked: true
+
+- figure: honda/459641f4615c
+  printed: 2022-honda-cr-v p. 89
+  words: ABS
+  looks: The letters ABS inside a circle, with a curved line on each side, like parentheses.
+  checked: true
+
+- figure: honda/f6864fde502e
+  printed: 2022-honda-cr-v p. 89
+  words: Anti-Lock Brake System Problem
+  looks: A small circle with letters inside and a curved line on each side, like parentheses.
+  checked: true
+
+- figure: honda/14fa74de88e3
+  printed: 2022-honda-cr-v p. 89
+  words: ''
+  looks: A seated person seen from the side, wearing a seat belt, with a big round ball in front of
+    them.
+  checked: true
+
+- figure: honda/4901021e6733
+  printed: 2022-honda-cr-v p. 89
+  words: Airbag System (SRS) Problem
+  looks: A small seated person with a round ball in front of them.
+  checked: true
+
+- figure: honda/101dabbb1299
+  printed: 2022-honda-cr-v p. 90
+  words: Vehicle Stability Assist (VSA) Problem / Hill Start Assist Problem
+  looks: The first has a small car with wavy skid marks under it. The second has a car on a slope
+    beside an exclamation point.
+  checked: true
+
+- figure: honda/12f9bac7ac7d
+  printed: 2022-honda-cr-v p. 90
+  words: ''
+  looks: A car seen from behind, with two wavy, S-shaped skid marks under it, as if it's sliding.
+  checked: true
+
+- figure: honda/5b119f9a6725
+  printed: 2022-honda-cr-v p. 90
+  words: Vehicle Stability Assist (VSA) OFF
+  looks: A small car with wavy skid marks under it, above the word OFF.
+  checked: true
+
+- figure: honda/f9ba413975f6
+  printed: 2022-honda-cr-v p. 90
+  words: 'OFF'
+  looks: A car seen from behind, with two wavy, S-shaped skid marks under it, above the word OFF.
+  checked: true
+
+- figure: honda/14ee0ff608fc
+  printed: 2022-honda-cr-v p. 90
+  words: Drive Carefully. Systems Initializing...
+  looks: A small car seen from behind, with wavy skid marks under it.
+  checked: true
+
+- figure: honda/4e3043352847
+  printed: 2022-honda-cr-v p. 91
+  words: '!'
+  looks: A steering wheel with a big exclamation point to its right.
+  checked: true
+
+- figure: honda/0d8f5fbc2385
+  printed: 2022-honda-cr-v p. 91
+  words: Power Steering System (EPS) Problem
+  looks: A small steering wheel with an exclamation point beside it.
+  checked: true
+
+- figure: honda/b2d929eae4db
+  printed: 2022-honda-cr-v p. 91
+  words: '!'
+  looks: A tire cut through the middle, open at the top with a flat, ridged bottom, and an exclamation
+    point inside. It can look like a horseshoe, a pot or the letter U.
+  checked: true
+
+- figure: honda/4bbfff4d5b2d
+  printed: 2022-honda-cr-v p. 91
+  words: Tire Pressures Low
+  looks: A small tire, cut through, with an exclamation point inside.
+  checked: true
+
+- figure: honda/79593e8beb32
+  printed: 2022-honda-cr-v p. 92
+  words: Tire Pressure Monitor Problem
+  looks: A small box with the letters TPMS.
+  checked: true
+
+- figure: honda/5ec0e0ede2b0
+  printed: 2022-honda-cr-v p. 92
+  words: i
+  looks: A lowercase letter i inside a circle.
+  checked: true
+
+- figure: honda/dd8758910ce6
+  printed: 2022-honda-cr-v p. 93
+  words: ''
+  looks: Two thick arrows, one pointing left and one pointing right.
+  checked: true
+
+- figure: honda/e9dc029bc63c
+  printed: 2022-honda-cr-v p. 93
+  words: ''
+  looks: 'A headlight: a solid D shape with five straight, level lines on its left. It can look like
+    a jellyfish or a bullet.'
+  checked: true
+
+- figure: honda/6fb919b31bc5
+  printed: 2022-honda-cr-v p. 93
+  words: A
+  looks: 'A headlight: an outlined D shape with a letter A inside, and five straight, level lines
+    on its left.'
+  checked: true
+
+- figure: honda/97a526e8cb34
+  printed: 2022-honda-cr-v p. 93
+  words: ''
+  looks: Two small lamps back to back, each with three lines of light spreading outward.
+  checked: true
+
+- figure: honda/73b50cb5691a
+  printed: 2022-honda-cr-v p. 93
+  words: ''
+  looks: A lamp in a D shape, with three slanted lines on its left that are crossed by one wavy line.
+  checked: true
+
+- figure: honda/aec591511586
+  printed: 2022-honda-cr-v p. 94
+  words: 'To Start Engine: Fully Depress Brake + Turn / Return Ignition Switch To Lock (0) Position
+    / To Start Engine: Fully Depress Brake + Push / Fully Release Brake + Push'
+  looks: Four messages. The ones for starting show a foot on a pedal, then a key or a round button.
+    One shows a key, and the last shows a round button.
+  checked: true
+
+- figure: honda/a5545b8bfa6b
+  printed: 2022-honda-cr-v p. 94
+  words: ''
+  looks: Not a symbol but a small light at the edge of the gauges, near the number 8 of the tachometer.
+    The manual points to it with a line.
+  checked: true
+
+- figure: honda/086843dcfd8a
+  printed: 2022-honda-cr-v p. 94
+  words: ''
+  looks: Not a symbol but a small light at the edge of the gauges, near the number 8 of the tachometer.
+    The manual points to it with a line.
+  checked: true
+
+- figure: honda/449ff97d523c
+  printed: 2022-honda-cr-v p. 95
+  words: Blind Spot Info System OFF
+  looks: Two small cars seen from above, one behind and to the side of the other.
+  checked: true
+
+- figure: honda/d7419039014e
+  printed: 2022-honda-cr-v p. 95
+  words: ''
+  looks: Two cars seen from above, one behind and to the left of the other, with two curved lines
+    like radio waves between them.
+  checked: true
+
+- figure: honda/57e9fc7ab53f
+  printed: 2022-honda-cr-v p. 95
+  words: Blind Spot Info Not Available
+  looks: Two small cars seen from above, one behind and to the side of the other.
+  checked: true
+
+- figure: honda/8738e741903d
+  printed: 2022-honda-cr-v p. 95
+  words: Blind Spot Info System Problem
+  looks: Two small cars seen from above, one behind and to the side of the other.
+  checked: true
+
+- figure: honda/2a1f3b28068e
+  printed: 2022-honda-cr-v p. 95
+  words: ECON ON
+  looks: A small plant above the word ECON.
+  checked: true
+
+- figure: honda/8f73f7511dda
+  printed: 2022-honda-cr-v p. 95
+  words: ''
+  looks: 'A plant: a short stem with four leaves, and a round ball on top. It can look like a flower,
+    or a person with raised arms.'
+  checked: true
+
+- figure: honda/53a953811687
+  printed: 2022-honda-cr-v p. 95
+  words: A
+  looks: A letter A inside a circular arrow that goes almost all the way around it, clockwise.
+  checked: true
+
+- figure: honda/8b422fd0552a
+  printed: 2022-honda-cr-v p. 96
+  words: Auto Engine Idle Stop Disabled
+  looks: A small letter A inside a circular arrow.
+  checked: true
+
+- figure: honda/b47b8f1793be
+  printed: 2022-honda-cr-v p. 96
+  words: Auto Engine Idle Stop System Problem
+  looks: A small letter A inside a circular arrow, with an exclamation point beside it.
+  checked: true
+
+- figure: honda/996df8bb46cd
+  printed: 2022-honda-cr-v p. 96
+  words: Road Departure Mitigation System Problem
+  looks: A small car seen from above, tilted across a lane line.
+  checked: true
+
+- figure: honda/7868975f78c1
+  printed: 2022-honda-cr-v p. 96
+  words: ''
+  looks: A car seen from above, tilted to the right and crossing a dashed lane line.
+  checked: true
+
+- figure: honda/90c54c9eaeea
+  printed: 2022-honda-cr-v p. 97
+  words: 'Some Driver Assist Systems Cannot Operate: Radar Obstructed'
+  looks: A small box with a car in it.
+  checked: true
+
+- figure: honda/c48ccd3bbd9a
+  printed: 2022-honda-cr-v p. 97
+  words: 'Some Driver Assist Systems Cannot Operate: Camera Temperature Too High'
+  looks: A small box with a camera and a thermometer in it.
+  checked: true
+
+- figure: honda/58d753a46e0a
+  printed: 2022-honda-cr-v p. 98
+  words: 'Some Driver Assist Systems Cannot Operate: Clean Front Windshield'
+  looks: A small box with a camera in it.
+  checked: true
+
+- figure: honda/dfc1d9f1dfbe
+  printed: 2022-honda-cr-v p. 98
+  words: Adaptive Cruise Control Problem
+  looks: A small box with the letters ACC.
+  checked: true
+
+- figure: honda/dd9290bd22b9
+  printed: 2022-honda-cr-v p. 98
+  words: ACC
+  looks: ''
+  checked: true
+
+- figure: honda/39c504bc9d5f
+  printed: 2022-honda-cr-v p. 99
+  words: ACC
+  looks: ''
+  checked: true
+
+- figure: honda/5eabaea3e4ce
+  printed: 2022-honda-cr-v p. 99
+  words: Lane Keeping Assist Problem
+  looks: A small box with the letters LKAS.
+  checked: true
+
+- figure: honda/2529a8c02bae
+  printed: 2022-honda-cr-v p. 99
+  words: LKAS
+  looks: ''
+  checked: true
+
+- figure: honda/3ae500a2f99b
+  printed: 2022-honda-cr-v p. 100
+  words: Collision Mitigation Braking System OFF / Collision Mitigation System Problem
+  looks: Two messages, each with two small cars, a star between them and an arrow below.
+  checked: true
+
+- figure: honda/3123b3aced97
+  printed: 2022-honda-cr-v p. 100
+  words: ''
+  looks: A car seen from the side, about to hit the back of another car, with a jagged star above
+    where they meet and an arrow below pointing left.
+  checked: true
+
+- figure: honda/a29a5d2f7d8e
+  printed: 2022-honda-cr-v p. 100
+  words: Drive Carefully. Systems Initializing...
+  looks: A small car seen from behind, with wavy skid marks under it.
+  checked: true
+
+- figure: honda/6b7ad82e3ef4
+  printed: 2022-honda-cr-v p. 102
+  words: ''
+  looks: A car seen from the side, about to hit the back of another car, with a jagged star above
+    where they meet and an arrow below pointing left.
+  checked: true
+
+- figure: honda/0d8694930479
+  printed: 2022-honda-cr-v p. 103
+  words: Door And Tailgate Open
+  looks: A car seen from above with its doors and tailgate open.
+  checked: true
+
+- figure: honda/d2893d143708
+  printed: 2022-honda-cr-v p. 103
+  words: Shutter Grille Problem. Power Reduced
+  looks: A small box with the words POWER REDUCED.
+  checked: true
+
+- figure: honda/c1d8965c2ed9
+  printed: 2022-honda-cr-v p. 103
+  words: Washer Fluid Low
+  looks: A small windshield with a spray of water.
+  checked: true
+
+- figure: honda/9e84659eec64
+  printed: 2022-honda-cr-v p. 103
+  words: Maintenance Due Soon A12345
+  looks: A wrench.
+  checked: true
+
+- figure: honda/384d8cf3aa59
+  printed: 2022-honda-cr-v p. 103
+  words: Must Stop And Shift To Park To Change Settings
+  looks: ''
+  checked: true
+
+- figure: honda/b1fb557709d6
+  printed: 2022-honda-cr-v p. 104
+  words: Stop Driving When Safe. Engine Temperature Too Hot
+  looks: A thermometer standing in wavy liquid.
+  checked: true
+
+- figure: honda/0392ace732c0
+  printed: 2022-honda-cr-v p. 104
+  words: Fasten Seat Belt
+  looks: A small person wearing a seat belt.
+  checked: true
+
+- figure: honda/a17dcf0cc3e2
+  printed: 2022-honda-cr-v p. 104
+  words: Charging System Problem
+  looks: A small car battery.
+  checked: true
+
+- figure: honda/3b77f8af63fd
+  printed: 2022-honda-cr-v p. 104
+  words: Brake Hold Disabled. Apply Brake Pedal
+  looks: A foot pressing a pedal.
+  checked: true
+
+- figure: honda/3e856e01457e
+  printed: 2022-honda-cr-v p. 104
+  words: Brake Hold System OFF
+  looks: A small box with the words BRAKE HOLD.
+  checked: true
+
+- figure: honda/91f859b7a732
+  printed: 2022-honda-cr-v p. 104
+  words: 'To Enable Brake Hold: Seat Belt + Push'
+  looks: A person wearing a seat belt, a plus sign, and a button with the words BRAKE HOLD.
+  checked: true
+
+- figure: honda/203b6672f6d4
+  printed: 2022-honda-cr-v p. 104
+  words: 'To Disable Brake Hold: Brake + Push'
+  looks: A foot pressing a pedal, a plus sign, and a button with the words BRAKE HOLD.
+  checked: true
+
+- figure: honda/31e43a60a93c
+  printed: 2022-honda-cr-v p. 105
+  words: Parking Brake Engaged
+  looks: An exclamation point inside a circle, with a curved line on each side, like parentheses,
+    above the word BRAKE.
+  checked: true
+
+- figure: honda/545ac1e50e2a
+  printed: 2022-honda-cr-v p. 105
+  words: 'To Release Parking Brake: Brake + Push'
+  looks: A foot pressing a pedal, a plus sign, and the parking brake button.
+  checked: true
+
+- figure: honda/46cbf14e5cad
+  printed: 2022-honda-cr-v p. 105
+  words: Critical Failure Detected. Stop Driving When Safe
+  looks: A small car above the word STOP.
+  checked: true
+
+- figure: honda/f7dbc5a140c2
+  printed: 2022-honda-cr-v p. 105
+  words: Depress Brake Pedal And Apply Parking Brake
+  looks: 'The parking brake button: a letter P in a circle, inside a box.'
+  checked: true
+
+- figure: honda/c996d58cbbde
+  printed: 2022-honda-cr-v p. 105
+  words: ACC OFF
+  looks: The words above a road made of four bars that get wider toward the bottom.
+  checked: true
+
+- figure: honda/0945a4bc02ed
+  printed: 2022-honda-cr-v p. 105
+  words: 'Cruise Cancelled: Speed Too High'
+  looks: ''
+  checked: true
+
+- figure: honda/606cb08eed90
+  printed: 2022-honda-cr-v p. 105
+  words: 'Cannot Set Cruise: Speed Too High'
+  looks: ''
+  checked: true
+
+- figure: honda/82f3a913d9e6
+  printed: 2022-honda-cr-v p. 106
+  words: 'Cruise Cancelled: Too Close To Vehicle Ahead'
+  looks: Two small cars, one behind the other, with an upright line between them.
+  checked: true
+
+- figure: honda/423f4d491433
+  printed: 2022-honda-cr-v p. 106
+  words: 'Cannot Set Cruise: Too Close To Vehicle Ahead'
+  looks: Two small cars, one behind the other, with an upright line between them.
+  checked: true
+
+- figure: honda/6425e4b1d995
+  printed: 2022-honda-cr-v p. 106
+  words: 'Cruise Cancelled: Fasten Seat Belt'
+  looks: A small person wearing a seat belt.
+  checked: true
+
+- figure: honda/679330695c4c
+  printed: 2022-honda-cr-v p. 106
+  words: 'Cannot Set Cruise: Fasten Seat Belt'
+  looks: A small person wearing a seat belt.
+  checked: true
+
+- figure: honda/50decd9b8bff
+  printed: 2022-honda-cr-v p. 106
+  words: 'To Resume Cruise: Use "RES/+" Switch'
+  looks: ''
+  checked: true
+
+- figure: honda/e8abb681ed95
+  printed: 2022-honda-cr-v p. 106
+  words: 'Cruise Cancelled: Shift To Drive'
+  looks: A shift lever, an arrow, and a letter D in a box.
+  checked: true
+
+- figure: honda/f6fc15413b69
+  printed: 2022-honda-cr-v p. 106
+  words: 'Cannot Set Cruise: Shift To Drive'
+  looks: A shift lever, an arrow, and a letter D in a box.
+  checked: true
+
+- figure: honda/e77237df8174
+  printed: 2022-honda-cr-v p. 107
+  words: 'Cruise Cancelled: Slope Too Steep'
+  looks: 'Two versions, each with an exclamation point and a car: one pointing downhill and one uphill.'
+  checked: true
+
+- figure: honda/d4999795ff17
+  printed: 2022-honda-cr-v p. 107
+  words: 'Cannot Set Cruise: Slope Too Steep'
+  looks: 'Two versions, each with an exclamation point and a car: one pointing downhill and one uphill.'
+  checked: true
+
+- figure: honda/5347757bd032
+  printed: 2022-honda-cr-v p. 107
+  words: 'Cruise Cancelled: Parking Brake Is Applied'
+  looks: An exclamation point inside a circle, with a curved line on each side, like parentheses,
+    above the word BRAKE.
+  checked: true
+
+- figure: honda/c6f156c9c600
+  printed: 2022-honda-cr-v p. 107
+  words: 'Cannot Set Cruise: Parking Brake Is Applied'
+  looks: An exclamation point inside a circle, with a curved line on each side, like parentheses,
+    above the word BRAKE.
+  checked: true
+
+- figure: honda/2ec4efcdac20
+  printed: 2022-honda-cr-v p. 107
+  words: 'Cannot Set Cruise: Brake Pedal Is Applied'
+  looks: A foot pressing a pedal.
+  checked: true
+
+- figure: honda/7e0d6ab9f217
+  printed: 2022-honda-cr-v p. 108
+  words: 'Cruise Cancelled: Apply Brake Pedal'
+  looks: A foot pressing a pedal.
+  checked: true
+
+- figure: honda/f23cc23136db
+  printed: 2022-honda-cr-v p. 108
+  words: BRAKE
+  looks: The word in big letters inside a solid box.
+  checked: true
+
+- figure: honda/2b00b694ede3
+  printed: 2022-honda-cr-v p. 108
+  words: Lane Departure
+  looks: A solid box with a steering wheel in it.
+  checked: true
+
+- figure: honda/4318e7456d0b
+  printed: 2022-honda-cr-v p. 109
+  words: Road Departure Mitigation Activated
+  looks: A solid box with a steering wheel in it, held by two hands.
+  checked: true
+
+- figure: honda/7f72ae9686f9
+  printed: 2022-honda-cr-v p. 109
+  words: Steering Required
+  looks: A solid box with a steering wheel in it, held by two hands.
+  checked: true
+
+- figure: honda/bac37c5b107b
+  printed: 2022-honda-cr-v p. 109
+  words: 'Some Driver Assist Systems Cannot Operate: Radar Obstructed'
+  looks: A small box with a car in it.
+  checked: true
+
+- figure: honda/702ae7f308a6
+  printed: 2022-honda-cr-v p. 109
+  words: 'Some Driver Assist Systems Cannot Operate: Camera Temperature Too High'
+  looks: A small box with a camera and a thermometer in it.
+  checked: true
+
+- figure: honda/39e6c46d4bc3
+  printed: 2022-honda-cr-v p. 110
+  words: 'Some Driver Assist Systems Cannot Operate: Clean Front Windshield'
+  looks: A small box with a camera in it.
+  checked: true
+
+- figure: honda/e8e128440399
+  printed: 2022-honda-cr-v p. 110
+  words: Auto High-Beam Problem
+  looks: A small headlight with a letter A inside.
+  checked: true
+
+- figure: honda/a19473386ec7
+  printed: 2022-honda-cr-v p. 110
+  words: Hood Open
+  looks: ''
+  checked: true
+
+- figure: honda/ccb2f38eacc6
+  printed: 2022-honda-cr-v p. 110
+  words: 'To Start Engine: Brake + Push / To Start Engine: Brake + Turn'
+  looks: A foot pressing a pedal, a plus sign, and a round button or a key.
+  checked: true
+
+- figure: honda/c38eccbc882e
+  printed: 2022-honda-cr-v p. 111
+  words: Shift To Park
+  looks: A shift lever, an arrow, and a letter P in a box.
+  checked: true
+
+- figure: honda/1053d87d834f
+  printed: 2022-honda-cr-v p. 111
+  words: Auto Engine Idle Stop Unavailable
+  looks: A letter A inside a circular arrow.
+  checked: true
+
+- figure: honda/f7c963c30317
+  printed: 2022-honda-cr-v p. 112
+  words: For Auto Engine Idle Stop, Fully Depress Brake Pedal
+  looks: A foot pressing a pedal.
+  checked: true
+
+- figure: honda/281d652383c9
+  printed: 2022-honda-cr-v p. 112
+  words: 'Auto Engine Idle Stop: Engine Will Restart Soon'
+  looks: A letter A inside a circular arrow.
+  checked: true
+
+- figure: honda/4af82d9e7901
+  printed: 2022-honda-cr-v p. 113
+  words: Return Ignition Switch To Lock (0) Position
+  looks: A key with a curved arrow.
+  checked: true
+
+- figure: honda/c37b379c7377
+  printed: 2022-honda-cr-v p. 113
+  words: Accessory (I) Position
+  looks: A key.
+  checked: true
+
+- figure: honda/4210ad8ea80a
+  printed: 2022-honda-cr-v p. 113
+  words: Remove Key From Ignition
+  looks: A key.
+  checked: true
+
+- figure: honda/6038674fa35c
+  printed: 2022-honda-cr-v p. 113
+  words: 'To Start Engine: Brake + Push'
+  looks: A foot pressing a pedal, a plus sign, and a round button.
+  checked: true
+
+- figure: honda/01d19650c93f
+  printed: 2022-honda-cr-v p. 113
+  words: 'To Unlock Wheel: Push + Rotate'
+  looks: A round button, a plus sign, and a steering wheel.
+  checked: true
+
+- figure: honda/255c06d8cd73
+  printed: 2022-honda-cr-v p. 114
+  words: Shift To Park
+  looks: A shift lever, an arrow, and a letter P in a box.
+  checked: true
+
+- figure: honda/526cce017150
+  printed: 2022-honda-cr-v p. 114
+  words: Accessory Mode
+  looks: A round button, and a power symbol in a box.
+  checked: true
+
+- figure: honda/eeefb15e5245
+  printed: 2022-honda-cr-v p. 114
+  words: 'To Switch Vehicle OFF: Push Twice'
+  looks: A round button.
+  checked: true
+
+- figure: honda/e885c5045675
+  printed: 2022-honda-cr-v p. 114
+  words: Keyless Remote Not Detected
+  looks: A small key remote.
+  checked: true
+
+- figure: honda/e5e8e6ca9a92
+  printed: 2022-honda-cr-v p. 114
+  words: Keyless Remote Battery Low
+  looks: A small key remote.
+  checked: true
+
+- figure: honda/1a9aeaa531f2
+  printed: 2022-honda-cr-v p. 115
+  words: To Start, Hold Remote Near Start Button
+  looks: A round button, an arrow, and a key remote.
+  checked: true
+
+- figure: honda/a859d5ffff04
+  printed: 2022-honda-cr-v p. 115
+  words: Starter System Problem
+  looks: In the U.S., a small box with the words STARTER SYSTEM. In Canada, an exclamation point inside
+    a circular arrow.
+  checked: true
+
+- figure: honda/10bfdbda3d07
+  printed: 2022-honda-cr-v p. 115
+  words: Keyless Access System Problem / Keyless Start System Problem
+  looks: ''
+  checked: true
+
+- figure: honda/9ab69dc53c04
+  printed: 2022-honda-cr-v p. 115
+  words: Driver Attention Level Low / Driver Attention Level Low. Time For A Break
+  looks: A steaming cup of coffee on a saucer.
+  checked: true
+
+- figure: honda/f4234ef06393
+  printed: 2022-honda-cr-v p. 116
+  words: Light Control System Problem
+  looks: A small headlight with an exclamation point inside.
+  checked: true
+
+- figure: honda/b6f88da9f059
+  printed: 2022-honda-cr-v p. 116
+  words: Headlight Problem
+  looks: A small headlight with an exclamation point inside.
+  checked: true
+
+- figure: honda/e26b320ddb9a
+  printed: 2022-honda-cr-v p. 116
+  words: 'To Start Driving: Brake + Push'
+  looks: A foot pressing a pedal, a plus sign, and a round button.
+  checked: true
+
+- figure: honda/70f78dc16d0a
+  printed: 2022-honda-cr-v p. 117
+  words: Power Tailgate Problem
+  looks: In the U.S., a small box with the words TAIL GATE. In Canada, the back of a car seen from
+    the side.
+  checked: true
+
+- figure: honda/3196d8e0cc78
+  printed: 2022-honda-cr-v p. 117
+  words: All Wheel Drive System Problem
+  looks: A small box with the letters AWD.
+  checked: true
+
+- figure: honda/4fde165ea42a
+  printed: 2022-honda-cr-v p. 117
+  words: Stop Driving When Safe. All Wheel Drive Temperature Too Hot
+  looks: A small box with the letters AWD.
+  checked: true
+
+- figure: honda/04a70f5eaeb2
+  printed: 2022-honda-cr-v p. 569
+  words: Oil Life 50% A12345
+  looks: An oil can with a drop falling from its spout.
+  checked: true
+
+- figure: honda/a28e1e0b71a8
+  printed: 2022-honda-cr-v p. 569
+  words: Oil Life 15% A12345
+  looks: An oil can with a drop falling from its spout.
+  checked: true
+
+- figure: honda/ab37599a60c0
+  printed: 2022-honda-cr-v p. 569
+  words: Maintenance Due Soon A12345
+  looks: A wrench.
+  checked: true
+
+- figure: honda/f05e3b687374
+  printed: 2022-honda-cr-v p. 569
+  words: Oil Life 5% A12345
+  looks: An oil can with a drop falling from its spout.
+  checked: true
+
+- figure: honda/4f398a4bb355
+  printed: 2022-honda-cr-v p. 569
+  words: Maintenance Due Now A12345
+  looks: A wrench.
+  checked: true
+
+- figure: honda/b48c37a5b1bb
+  printed: 2022-honda-cr-v p. 569
+  words: Oil Life -10 miles A12345
+  looks: An oil can with a drop falling from its spout.
+  checked: true
+
+- figure: honda/b0ca2bbfa85d
+  printed: 2022-honda-cr-v p. 569
+  words: Maintenance Past Due -10 miles A12345
+  looks: A wrench.
+  checked: true

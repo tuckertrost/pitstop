@@ -8,6 +8,7 @@ from pitstop.config import load_settings
 from pitstop.core.models import Chunk
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.evals.gold import GoldError, GoldQuestion, check_gold, contains, load_gold
+from pitstop.ingest.descriptions import to_describe
 from pitstop.ingest.loaders import load_manual
 from pitstop.ingest.normalize import clean_manual
 from pitstop.vehicles import load_vehicles
@@ -307,6 +308,8 @@ def test_practice_questions_have_their_own_right_passages():
 @pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
 def test_stored_pictures_have_files_and_symbols_have_their_row():
     with SqliteStore.open(REAL_DB) as store:
+        signs = to_describe(store.figures(CRV))
+        assert [f.figure_id for f in signs if not (f.words or f.looks)] == []
         for figure_id in store.figure_ids():
             assert store.figure_bytes(figure_id)[8:12] == b"WEBP"
         symbols = [
