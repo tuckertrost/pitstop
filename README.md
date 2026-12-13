@@ -108,6 +108,23 @@ If the cleaning report lists unrecognised symbols, look them up on the page and 
 Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
 PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).
 
+## Looking things up
+
+The chat model will answer questions with eight lookups, such as `get_recalls` and
+`search_manual`. Run one by hand to see exactly what the model sees:
+
+```bash
+uv run pitstop-tool get_recalls 2022-honda-cr-v
+```
+
+```bash
+uv run pitstop-tool get_known_issues 2022-honda-cr-v --problem "oil leak"
+```
+
+`uv run pitstop-tool --help` lists them all. They read the database, so they work offline, except
+`identify_vehicle` with a VIN. It asks a government service what kind of car it is, and leaves out
+the serial number, so nobody can tell which car you asked about.
+
 ## Testing search
 
 `evals/gold/` holds questions with known answers for each vehicle. Once the database is built,

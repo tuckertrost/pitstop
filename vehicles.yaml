@@ -1,6 +1,9 @@
 # Supported vehicles. Each data source spells make and model its own way, so each gets
 # its own names here. Checked against the live APIs on 2026-12-05.
 #
+# power: which of the model's versions the manual covers. vPIC decodes a hybrid's VIN to the same
+# model name as the gas car's, so without this a hybrid's owner would get the wrong manual.
+#
 # sample_vin: a VIN used to confirm the mapping with vPIC. A partial VIN is fine:
 # '*' stands for an unknown character, so it doesn't identify any one real car.
 
@@ -8,13 +11,14 @@
   year: 2022
   make: Honda
   model: CR-V
+  power: [gas]                 # the CR-V Hybrid has its own manual
   sample_vin: 5J6RW2H8*NA      # decodes as a 2022 CR-V EX-L, AWD, 1.5L
   source_names:
     nhtsa: {make: HONDA, model: CR-V}
     vpic: {make: HONDA, model: CR-V}
     epa:
       make: Honda
-      models: [CR-V AWD, CR-V FWD]   # gas only: the CR-V Hybrid has its own manual
+      models: [CR-V AWD, CR-V FWD]   # not the CR-V Hybrid
   manual:
     format: pdf_single
     source_url: https://content.services.honda.com/rjanisis/pubs/OM/AH/ATLA2222OM/enu/ATLA2222OM.PDF

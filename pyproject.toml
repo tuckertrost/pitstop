@@ -16,6 +16,7 @@ pitstop-eval = "pitstop.evals.cli:main"
 pitstop-fetch = "pitstop.sources.cli:main"
 pitstop-ingest = "pitstop.ingest.cli:main"
 pitstop-search = "pitstop.core.cli:main"
+pitstop-tool = "pitstop.tool_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9.26,<0.10.0"]

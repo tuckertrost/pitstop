@@ -14,6 +14,11 @@ class Vehicle:
     model: str
     # How each data source spells this vehicle.
     source_names: dict[str, Any] = field(default_factory=dict)
+    power: tuple[str, ...] = ("gas",)  # what its manual covers, from vin.POWER_TYPES
+
+    @property
+    def name(self) -> str:
+        return f"{self.year} {self.make} {self.model}"
 
 
 @dataclass(frozen=True)

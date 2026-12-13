@@ -80,7 +80,20 @@ def test_a_sample_vin_that_decodes_to_another_vehicle_fails(run, crv_routes, loa
     code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
 
     assert code == 1
-    assert "decodes as 2022 HONDA HR-V, but vehicles.yaml expects 2022 HONDA CR-V" in output
+    assert "decodes as 2022 HONDA HR-V (gas), but" in output
+    assert "vehicles.yaml expects 2022 HONDA CR-V (gas)" in output
+
+
+def test_a_sample_vin_of_the_hybrid_fails_for_a_gas_manual(run, crv_routes, load_fixture):
+    """vPIC calls both a CR-V, but the hybrid has its own manual."""
+    crv_routes["/api/vehicles/DecodeVinValues/5J6RW2H8*NA"] = load_fixture(
+        "vpic/decode_crv_hybrid.json"
+    )
+
+    code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
+
+    assert code == 1
+    assert "decodes as 2022 HONDA CR-V (hybrid), but" in output
 
 
 def test_unknown_vehicle_id_is_a_usage_error(run, crv_routes, capsys):

@@ -51,7 +51,9 @@ from pitstop.core.sqlite_car_data import (
 from pitstop.core.store import StoreError
 
 # Raise this when the tables change, so a file with the old ones is refused with a clear message.
-SCHEMA_VERSION = "6"
+SCHEMA_VERSION = "7"
+
+VEHICLE_COLUMNS = "vehicle_id, year, make, model, power, source_names"
 
 # The vector table's size is set by the embedding model, hence the {dims}.
 SCHEMA = """
@@ -65,6 +67,7 @@ CREATE TABLE vehicles (
   year         INTEGER NOT NULL,
   make         TEXT NOT NULL,
   model        TEXT NOT NULL,
+  power        TEXT NOT NULL,       -- JSON: which versions the manual covers, such as ["gas"]
   source_names TEXT NOT NULL        -- JSON
 );
 
@@ -211,15 +214,13 @@ class SqliteStore:
 
     def get_vehicle(self, vehicle_id: str) -> Vehicle | None:
         row = self._db.execute(
-            "SELECT vehicle_id, year, make, model, source_names FROM vehicles WHERE vehicle_id = ?",
+            f"SELECT {VEHICLE_COLUMNS} FROM vehicles WHERE vehicle_id = ?",
             (vehicle_id,),
         ).fetchone()
         return _vehicle(row) if row else None
 
     def list_vehicles(self) -> list[Vehicle]:
-        rows = self._db.execute(
-            "SELECT vehicle_id, year, make, model, source_names FROM vehicles ORDER BY vehicle_id"
-        )
+        rows = self._db.execute(f"SELECT {VEHICLE_COLUMNS} FROM vehicles ORDER BY vehicle_id")
         return [_vehicle(row) for row in rows]
 
     def get_chunk(self, chunk_id: str) -> Chunk:
@@ -399,12 +400,13 @@ class SqliteStore:
                 "(SELECT figure_id FROM figure_occurrences)"
             )
             db.execute(
-                "INSERT INTO vehicles VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO vehicles VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     vehicle_id,
                     vehicle.year,
                     vehicle.make,
                     vehicle.model,
+                    json.dumps(vehicle.power),
                     json.dumps(vehicle.source_names),
                 ),
             )
@@ -560,4 +562,4 @@ def _read_info(db: sqlite3.Connection, path: Path) -> EmbeddingInfo:
 
 
 def _vehicle(row: tuple) -> Vehicle:
-    return Vehicle(*row[:4], source_names=json.loads(row[4]))
+    return Vehicle(*row[:4], power=tuple(json.loads(row[4])), source_names=json.loads(row[5]))

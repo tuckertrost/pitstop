@@ -54,6 +54,10 @@ class Store(Protocol):
         """The pictures on a printed page, in the manual's order. Empty if there are none."""
         ...
 
+    def figures(self, vehicle_id: str) -> list[Figure]:
+        """All of a vehicle's pictures, in the manual's order."""
+        ...
+
     def figure_bytes(self, figure_id: str) -> bytes:
         """A picture's WebP file. Raises KeyError for an unknown ID."""
         ...

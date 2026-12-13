@@ -66,6 +66,7 @@ def store_manual(
             year=vehicle.year,
             make=vehicle.make,
             model=vehicle.model,
+            power=vehicle.power,
             source_names=asdict(vehicle.source_names),
         ),
         [document],

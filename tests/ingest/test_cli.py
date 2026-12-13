@@ -21,6 +21,7 @@ VEHICLES = """
   year: 2022
   make: Honda
   model: CR-V
+  power: [gas, diesel]
   sample_vin: 5J6RW2H8*NA
   source_names:
     nhtsa: {make: HONDA, model: CR-V}
@@ -198,6 +199,7 @@ def test_build_stores_the_cars_data(settings):
     with SqliteStore.open(settings.db_path) as store:
         assert len(store.recalls("2022-honda-cr-v")) == 3
         assert store.trouble_code("P0420").title
+        assert store.get_vehicle("2022-honda-cr-v").power == ("gas", "diesel")
 
 
 @pytest.mark.parametrize(

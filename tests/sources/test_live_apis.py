@@ -21,7 +21,7 @@ def live_http(tmp_path):
 def test_vpic_decodes_the_crv_sample_vin(live_http, crv_names):
     decoded = vpic.decode_vin(live_http, "5J6RW2H8*NA", model_year=2022)
 
-    assert decoded.matches(crv_names, 2022)
+    assert decoded.matches(2022, crv_names.vpic_make, crv_names.vpic_model)
 
 
 def test_nhtsa_recalls(live_http, crv_names):
