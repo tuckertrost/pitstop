@@ -14,6 +14,18 @@ Each vehicle has one file, `evals/gold/{vehicle_id}.yaml`, a list of questions s
 A search result is right if it's on an expected page and contains one of the `answer_text`
 phrases. The page alone isn't enough: one page often covers several topics.
 
+Questions about recalls, known issues, specs and trouble codes are answered by data that isn't in
+the manual. They name the records a right answer comes from instead of pages, and only written
+answers are scored on them:
+
+    - id: crv-032
+      vehicle_id: 2022-honda-cr-v
+      type: recall
+      question: Will Honda fix the fuel pump for free?
+      expected_records: ["23V858000"]
+      key_facts:
+        - Dealers replace it for free
+
 Practice questions, in `evals/practice/`, use the same format and checks.
 
 `load_gold` checks the file by itself. `check_gold` then checks it against the stored manual,
@@ -32,15 +44,19 @@ from typing import Any
 
 import yaml
 
+from pitstop.core.car_data import Snapshot
 from pitstop.core.models import Chunk, Figure
 from pitstop.core.store import Store
 
-ANSWERABLE_TYPES = ("fact", "procedure", "warning_light", "image", "variant")
-DECLINE_TYPES = ("unanswerable", "wrong_vehicle")  # the manual doesn't hold the answer
-TYPES = ANSWERABLE_TYPES + DECLINE_TYPES
+MANUAL_TYPES = ("fact", "procedure", "warning_light", "image", "variant")
+DATA_TYPES = ("recall", "known_issue", "spec", "trouble_code")
+DECLINE_TYPES = ("unanswerable", "wrong_vehicle")  # nothing Pitstop has holds the answer
+TYPES = MANUAL_TYPES + DATA_TYPES + DECLINE_TYPES
 
-ANSWER_FIELDS = ("expected_pages", "answer_text", "key_facts")
-FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS, "expected_figures")
+MANUAL_FIELDS = ("expected_pages", "answer_text", "key_facts")  # what each type must have
+DATA_FIELDS = ("expected_records", "key_facts")
+ANSWER_FIELDS = (*MANUAL_FIELDS, "expected_records", "expected_figures")
+FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS)
 
 
 class GoldError(ValueError):
@@ -71,11 +87,17 @@ class GoldQuestion:
     answer_text: tuple[str, ...] = ()  # short phrases from the manual; any one is enough
     key_facts: tuple[str, ...] = ()  # what a written answer must say, for the M5 evals
     expected_figures: tuple[str, ...] = ()  # words from a right light's name, or from a message
+    expected_records: tuple[str, ...] = ()  # IDs of the recalls and so on that have the answer
 
     @property
     def must_decline(self) -> bool:
         """True if the right answer is "the manual doesn't cover this"."""
         return self.type in DECLINE_TYPES
+
+    @property
+    def needs_data(self) -> bool:
+        """True if the answer isn't in the manual but in recalls, specs and so on."""
+        return self.type in DATA_TYPES
 
     def on_expected_page(self, chunk: Chunk) -> bool:
         """True if the chunk covers one of the expected pages."""
@@ -143,7 +165,7 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
 
     Every expected page must be covered by a chunk that has one of the question's `answer_text`
     phrases, and every phrase must be in a chunk that covers one of its pages. Expected figures
-    must be on one of the pages too.
+    must be on one of the pages too, and expected records in the data of that vehicle.
     """
     problems = []
     known = {vehicle.vehicle_id for vehicle in store.list_vehicles()}
@@ -172,7 +194,30 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
                 replace(question, expected_figures=(words,)).expects_figure(f) for f in figures
             )
         ]
+        records = _record_ids(store, question) if question.expected_records else set()
+        problems += [
+            f"{question.id}: no {question.type} record {record!r} in the database"
+            for record in question.expected_records
+            if record not in records
+        ]
     return problems
+
+
+def _record_ids(store: Store, question: GoldQuestion) -> set[str | None]:
+    """The IDs that a question of this type can name."""
+
+    def items(snapshot: Snapshot | None) -> tuple:
+        return snapshot.items if snapshot else ()
+
+    vehicle_id = question.vehicle_id
+    if question.type == "recall":
+        return {recall.campaign_id for recall in items(store.recalls(vehicle_id))}
+    if question.type == "known_issue":
+        return {tsb.document_id for tsb in items(store.tsbs(vehicle_id))}
+    if question.type == "spec":
+        rated = {rating.variant for rating in items(store.safety_ratings(vehicle_id))}
+        return rated | {variant.epa_id for variant in items(store.variants(vehicle_id))}
+    return {code for code in question.expected_records if store.trouble_code(code)}
 
 
 def _parse(entry: object, where: str, *, vehicle_id: str) -> GoldQuestion:
@@ -194,16 +239,22 @@ def _parse(entry: object, where: str, *, vehicle_id: str) -> GoldQuestion:
         answer_text=_phrases(entry, "answer_text", where),
         key_facts=_phrases(entry, "key_facts", where),
         expected_figures=_phrases(entry, "expected_figures", where),
+        expected_records=_phrases(entry, "expected_records", where),
     )
     if question.vehicle_id != vehicle_id:
         raise GoldError(f"{where}: 'vehicle_id' must match the file name, {vehicle_id!r}")
     if question.type not in TYPES:
         raise GoldError(f"{where}: 'type' must be one of: {', '.join(TYPES)}")
-    for name in (*ANSWER_FIELDS, "expected_figures"):
+    needed, allowed = MANUAL_FIELDS, (*MANUAL_FIELDS, "expected_figures")
+    if question.needs_data:
+        needed = allowed = DATA_FIELDS
+    elif question.must_decline:
+        needed = allowed = ()
+    for name in ANSWER_FIELDS:
         filled = bool(getattr(question, name))
-        if question.must_decline and filled:
+        if filled and name not in allowed:
             raise GoldError(f"{where}: a {question.type!r} question can't have '{name}'")
-        if name in ANSWER_FIELDS and not question.must_decline and not filled:
+        if not filled and name in needed:
             raise GoldError(f"{where}: missing or empty '{name}'")
     return question
 

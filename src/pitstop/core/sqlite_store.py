@@ -13,6 +13,8 @@ though that text never says what the light looks like.
 `figures` has each different picture once, and `figure_occurrences` every place one is printed.
 The pictures themselves are WebP files in a `figures` folder beside the database.
 
+Recalls, complaints, MPG and trouble codes have their own tables, in `sqlite_car_data.py`.
+
 `SqliteStore.build` opens the file for ingestion, creating it if needed. `SqliteStore.open` is
 for the apps: read-only, so they can't change the data.
 """
@@ -26,11 +28,30 @@ from pathlib import Path
 
 import sqlite_vec
 
+from pitstop.core.car_data import (
+    CarData,
+    Complaint,
+    Recall,
+    SafetyRating,
+    Snapshot,
+    TroubleCode,
+    Tsb,
+    Variant,
+)
 from pitstop.core.models import Chunk, Document, EmbeddingInfo, Figure, ScoredChunk, Vehicle
+from pitstop.core.sqlite_car_data import (
+    TABLES,
+    delete_car_data,
+    has_codes,
+    insert_car_data,
+    read_code,
+    read_snapshot,
+    replace_codes,
+)
 from pitstop.core.store import StoreError
 
 # Raise this when the tables change, so a file with the old ones is refused with a clear message.
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 
 # The vector table's size is set by the embedding model, hence the {dims}.
 SCHEMA = """
@@ -261,6 +282,26 @@ class SqliteStore:
         )
         return {figure_id for (figure_id,) in rows}
 
+    def recalls(self, vehicle_id: str) -> Snapshot[Recall] | None:
+        return read_snapshot(self._db, vehicle_id, "recalls")
+
+    def complaints(self, vehicle_id: str) -> Snapshot[Complaint] | None:
+        return read_snapshot(self._db, vehicle_id, "complaints")
+
+    def tsbs(self, vehicle_id: str) -> Snapshot[Tsb] | None:
+        return read_snapshot(self._db, vehicle_id, "tsbs")
+
+    def safety_ratings(self, vehicle_id: str) -> Snapshot[SafetyRating] | None:
+        return read_snapshot(self._db, vehicle_id, "safety_ratings")
+
+    def variants(self, vehicle_id: str) -> Snapshot[Variant] | None:
+        return read_snapshot(self._db, vehicle_id, "variants")
+
+    def trouble_code(self, code: str) -> TroubleCode | None:
+        if not has_codes(self._db):
+            raise StoreError("The database has no trouble codes. Run `pitstop-ingest build`.")
+        return read_code(self._db, code.strip().upper())
+
     def vector_search(
         self, vehicle_id: str, embedding: Sequence[float], k: int
     ) -> list[ScoredChunk]:
@@ -323,6 +364,7 @@ class SqliteStore:
         embeddings: Sequence[Sequence[float]],
         figures: Sequence[Figure] = (),
         figure_embeddings: Mapping[str, Sequence[float]] | None = None,
+        car_data: CarData | None = None,
     ) -> None:
         """Store a vehicle, replacing everything stored for it before.
 
@@ -342,6 +384,7 @@ class SqliteStore:
                 raise ValueError(f"{figure.figure_id} has a description but no embedding")
 
         with self._db as db:
+            delete_car_data(db, vehicle_id)
             for table in (
                 "figure_occurrences",
                 "chunk_fts",
@@ -433,6 +476,13 @@ class SqliteStore:
                 ],
             )
             self._make_searchable({f.figure_id: f for f in figures}, figure_embeddings)
+            if car_data:
+                insert_car_data(db, vehicle_id, car_data)
+
+    def replace_trouble_codes(self, codes: Snapshot[TroubleCode]) -> None:
+        """Store the trouble codes, which are the same for every car, replacing the old ones."""
+        with self._db as db:
+            replace_codes(db, codes)
 
     def _make_searchable(
         self, figures: Mapping[str, Figure], embeddings: Mapping[str, Sequence[float]]
@@ -480,7 +530,7 @@ def _connect(uri: str) -> sqlite3.Connection:
 
 
 def _create_tables(db: sqlite3.Connection, info: EmbeddingInfo) -> None:
-    db.executescript(SCHEMA.format(dims=info.dims))
+    db.executescript(SCHEMA.format(dims=info.dims) + TABLES)
     with db:
         db.executemany(
             "INSERT INTO build_info VALUES (?, ?)",

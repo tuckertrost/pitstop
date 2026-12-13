@@ -30,7 +30,8 @@ uv run pitstop-fetch --vehicles all --refresh     # download again, ignoring the
 
 Fetches recalls, complaints, safety ratings, fuel economy, TSBs and OBD-II trouble codes for
 the vehicles in `vehicles.yaml`, and caches the raw responses under `data/raw/` (not in Git).
-Later runs read the cache.
+Later runs read the cache. `pitstop-ingest build` (below) stores this data in the database, so run
+`pitstop-fetch` first.
 
 ## Manuals
 
@@ -71,11 +72,11 @@ To look through the pictures in the manual, open the page this writes to
 uv run pitstop-ingest figures --vehicles 2022-honda-cr-v
 ```
 
-To build the database, `data/pitstop.db`, run `build`. It does both steps above, then turns
-each chunk into an embedding and stores it. The manual's drawings and warning-light symbols are
-cut out and saved as small files in `data/figures/`, each linked to the text it belongs to. It
-takes about a minute and a half, and the first run downloads the embedding model (about 65 MB)
-to `data/models`. Running it again replaces that vehicle's data:
+To build the database, `data/pitstop.db`, run `build`. It stores the fetched data, does both
+steps above, then turns each chunk into an embedding and stores it. The manual's drawings and
+warning-light symbols are cut out and saved as small files in `data/figures/`, each linked to
+the text it belongs to. It takes about a minute and a half, and the first run downloads the
+embedding model (about 65 MB) to `data/models`. Running it again replaces that vehicle's data:
 
 ```bash
 uv run pitstop-ingest build --vehicles 2022-honda-cr-v
@@ -111,7 +112,8 @@ PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-defau
 
 `evals/gold/` holds questions with known answers for each vehicle. Once the database is built,
 this searches for every question and reports how often the right page and passage come back in
-the top five. It takes a few seconds:
+the top five. Questions about recalls, specs and trouble codes are skipped: their answers aren't in
+the manual. It takes a few seconds:
 
 ```bash
 uv run pitstop-eval --suite retrieval

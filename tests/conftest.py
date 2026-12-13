@@ -1,6 +1,8 @@
 """Shared test helpers, available to every test as pytest fixtures."""
 
+import io
 import json
+import zipfile
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
@@ -11,8 +13,20 @@ import httpx
 import pytest
 from fakes import FakeEmbedder
 
+from pitstop.core.car_data import (
+    CarData,
+    Cause,
+    Complaint,
+    Recall,
+    SafetyRating,
+    Snapshot,
+    TroubleCode,
+    Tsb,
+    Variant,
+)
 from pitstop.core.models import Chunk, Document, Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
+from pitstop.sources import obdex
 from pitstop.sources.http import HttpClient
 from pitstop.vehicles import SourceNames
 
@@ -73,6 +87,47 @@ def fake_http(tmp_path) -> Callable[[dict[str, Any]], tuple[HttpClient, RoutedAp
         return client, api
 
     return build
+
+
+def tsb_zip(nhtsa_id: str) -> bytes:
+    row = [nhtsa_id, "", "20211102", "A21-081", "20211026", "", "Other", "HONDA", "CR-V", "2022",
+           "ELECTRICAL SYSTEM", "", "", "Summary text."]  # fmt: skip
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("TSBS.txt", "\t".join(row) + "\r\n")
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def crv_routes(load_fixture):
+    """Every URL a CR-V fetch calls, answered with saved real responses."""
+    epa_options = {
+        "CR-V AWD": load_fixture("fueleconomy/options_crv_awd.json"),
+        "CR-V FWD": load_fixture("fueleconomy/options_crv_fwd.json"),
+    }
+    obdex_prefix = f"/foerbsnavi/OBDex/{obdex.OBDEX_COMMIT}/data/generic/"
+    routes = {
+        "/api/vehicles/DecodeVinValues/5J6RW2H8*NA": load_fixture("vpic/decode_crv_partial.json"),
+        "/products/vehicle/models": load_fixture("nhtsa/models_honda_2022.json"),
+        "/recalls/recallsByVehicle": load_fixture("nhtsa/recalls_crv.json"),
+        "/complaints/complaintsByVehicle": load_fixture("nhtsa/complaints_crv.json"),
+        "/SafetyRatings/modelyear/2022/make/HONDA/model/CR-V": load_fixture(
+            "nhtsa/ratings_list_crv.json"
+        ),
+        "/SafetyRatings/VehicleId/16485": load_fixture("nhtsa/rating_16485.json"),
+        "/SafetyRatings/VehicleId/16479": load_fixture("nhtsa/rating_16479.json"),
+        "/ws/rest/vehicle/menu/options": lambda request: epa_options.get(
+            request.url.params["model"]
+        ),
+        "/ws/rest/vehicle/44434": load_fixture("fueleconomy/vehicle_44434.json"),
+        "/ws/rest/vehicle/44432": load_fixture("fueleconomy/vehicle_44432.json"),
+        "/odi/ffdd/tsbs/TSBS_RECEIVED_2020-2024.zip": tsb_zip("1"),
+        "/odi/ffdd/tsbs/TSBS_RECEIVED_2025-2026.zip": tsb_zip("2"),
+    }
+    for name in obdex.FILES:
+        routes[obdex_prefix + name] = b"[]\n"
+    routes[obdex_prefix + "P0xxx_enriched.yaml"] = (FIXTURES / "obdex" / "sample.yaml").read_bytes()
+    return routes
 
 
 @pytest.fixture
@@ -151,6 +206,100 @@ def db_path(tmp_path):
                 embedder.embed([c.text for c in chunks]),
                 [TIRE_LIGHT, TIRE_MESSAGE] if vehicle_id == TIRE_LIGHT.vehicle_id else [],
             )
+    return path
+
+
+# One record of each kind, with every field filled in somewhere and an empty one where allowed.
+CAR_DATA = CarData(
+    recalls=Snapshot(
+        date(2026, 12, 5),
+        (
+            Recall(
+                campaign_id="23V858000",
+                component="FUEL SYSTEM, GASOLINE:DELIVERY:FUEL PUMP",
+                summary="The fuel pump may fail.",
+                consequence="The engine can stall.",
+                remedy="Dealers will replace it, free of charge.",
+                notes=None,
+                report_date=date(2023, 12, 18),
+                park_it=False,
+                park_outside=True,
+                over_the_air=False,
+            ),
+        ),
+    ),
+    complaints=Snapshot(
+        date(2026, 12, 4),
+        (
+            Complaint(
+                odi_id="11781674",
+                components=("STEERING", "FUEL SYSTEM, GASOLINE"),
+                summary="Sticky steering at 70 mph – scary.",
+                crash=True,
+                fire=False,
+                injuries=2,
+                deaths=0,
+                date_filed=date(2026, 12, 2),
+                incident_date=None,
+            ),
+        ),
+    ),
+    tsbs=Snapshot(
+        date(2026, 12, 3),
+        (
+            Tsb("2", "A24-011", "Service Bulletin", date(2024, 3, 1), ("STEERING",), "Newer."),
+            Tsb("1", None, None, None, (), "Older."),
+        ),
+    ),
+    safety_ratings=Snapshot(
+        date(2026, 12, 2),
+        (SafetyRating(16485, "2022 Honda CR-V SUV AWD", "5", "5", "5", "4", 0.164),),
+    ),
+    variants=Snapshot(
+        date(2026, 12, 1),
+        (
+            Variant(
+                epa_id="44434",
+                epa_model="CR-V AWD",
+                description="Auto (AV-S7), 4 cyl, 1.5 L, Turbo",
+                transmission="Automatic (AV-S7)",
+                drive="All-Wheel Drive",
+                engine="1.5L 4-cyl turbo",
+                fuel_type="Regular Gasoline",
+                city_mpg=27,
+                highway_mpg=32,
+                combined_mpg=29,
+                vehicle_class=None,
+            ),
+        ),
+    ),
+)
+TROUBLE_CODES = Snapshot(
+    date(2026, 12, 5),
+    (
+        TroubleCode(
+            code="P0420",
+            category="powertrain",
+            title="Catalyst System Efficiency Below Threshold",
+            description="The catalytic converter isn't cleaning well enough.",
+            causes=(Cause("Worn converter", "high"), Cause("Exhaust leak", None)),
+            symptoms=("Check engine light",),
+            related_codes=("P0430",),
+            check_engine_light=True,
+        ),
+        TroubleCode("U0100", "network", "Lost Communication", "", (), (), (), None),
+    ),
+)
+
+
+@pytest.fixture
+def data_path(tmp_path):
+    """A database with one car that has data, and no manual."""
+    path = tmp_path / "with-data.db"
+    with SqliteStore.build(path, FakeEmbedder().info) as store:
+        car = Vehicle("2022-honda-cr-v", 2022, "Honda", "CR-V")
+        store.replace_vehicle(car, [], [], [], [], car_data=CAR_DATA)
+        store.replace_trouble_codes(TROUBLE_CODES)
     return path
 
 

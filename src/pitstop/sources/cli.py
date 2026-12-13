@@ -25,9 +25,9 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from pitstop.config import ConfigError, Settings, load_settings
+from pitstop.core.car_data import Snapshot
 from pitstop.sources import fueleconomy, nhtsa, obdex, tsb_files, vpic
 from pitstop.sources.http import FetchError, HttpClient
-from pitstop.sources.snapshot import Snapshot
 from pitstop.vehicles import VehicleConfig, VehicleConfigError, load_vehicles, select_vehicles
 
 logger = logging.getLogger(__name__)

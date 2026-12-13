@@ -5,7 +5,8 @@
     uv run pitstop-eval --suite retrieval --questions practice
 
 The retrieval suite searches for every question in a set and reports how often the right page
-and passage come back near the top. It needs no language model. Each run is saved in
+and passage come back near the top. It needs no language model. It leaves out questions about
+recalls, specs and trouble codes, which search can't answer. Each run is saved in
 `evals/runs/{time}/`, and compared with that set's baseline, if there is one. `--save-baseline`
 makes this run the new baseline.
 
@@ -75,8 +76,8 @@ def main(
         embedder = embedder or FastEmbedder(settings.embed_model, settings.data_dir / "models")
         paths = _question_files(evals_dir / args.questions, args.vehicles)
         questions = [question for path in paths for question in load_gold(path)]
-        if all(question.must_decline for question in questions):
-            raise GoldError("every question is one to decline, so there's nothing to score")
+        if all(question.must_decline or question.needs_data for question in questions):
+            raise GoldError("no question is answered by the manual, so there's nothing to score")
         # The goal is for gold questions. Search does better on the practice ones.
         is_gold = args.questions == "gold"
         target = TARGET if is_gold else None
@@ -86,7 +87,8 @@ def main(
         with SqliteStore.open(settings.db_path) as store:
             if problems := check_gold(questions, store):
                 raise GoldError("the questions don't match the database:\n" + "\n".join(problems))
-            runs = [run_retrieval(store, embedder, questions, method) for method in METHODS]
+            searched = [question for question in questions if not question.needs_data]
+            runs = [run_retrieval(store, embedder, searched, method) for method in METHODS]
     except (StoreError, ValueError) as exc:  # bad settings, questions and baselines: ValueError
         parser.error(str(exc))
 

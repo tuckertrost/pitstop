@@ -1,8 +1,7 @@
 """The Store interface: how the apps read Pitstop's data, wherever it's kept.
 
 Stage 1 has `SqliteStore`; stage 2 adds a Postgres one. The apps only ever see a `Store`, so
-they won't change. Methods for recalls and so on are added by the milestones that
-need them.
+they won't change.
 
 Every search takes a `vehicle_id` and returns chunks of that vehicle only. There is no method
 that searches across vehicles, so an answer can't quote another car's manual by accident.
@@ -13,6 +12,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
+from pitstop.core.car_data import (
+    Complaint,
+    Recall,
+    SafetyRating,
+    Snapshot,
+    TroubleCode,
+    Tsb,
+    Variant,
+)
 from pitstop.core.models import Chunk, EmbeddingInfo, Figure, ScoredChunk, Vehicle
 
 
@@ -48,6 +56,28 @@ class Store(Protocol):
 
     def figure_bytes(self, figure_id: str) -> bytes:
         """A picture's WebP file. Raises KeyError for an unknown ID."""
+        ...
+
+    # Each of these is None if that data was never loaded. A car that has no recalls has a
+    # snapshot with nothing in it. The two must not be mixed up: only one of them is good news.
+
+    def recalls(self, vehicle_id: str) -> Snapshot[Recall] | None: ...
+
+    def complaints(self, vehicle_id: str) -> Snapshot[Complaint] | None: ...
+
+    def tsbs(self, vehicle_id: str) -> Snapshot[Tsb] | None:
+        """Newest first."""
+        ...
+
+    def safety_ratings(self, vehicle_id: str) -> Snapshot[SafetyRating] | None: ...
+
+    def variants(self, vehicle_id: str) -> Snapshot[Variant] | None: ...
+
+    def trouble_code(self, code: str) -> TroubleCode | None:
+        """A generic code such as "P0420", or None if it isn't one.
+
+        Raises StoreError if the codes were never loaded.
+        """
         ...
 
     def vector_search(

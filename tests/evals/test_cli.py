@@ -6,9 +6,11 @@ from dataclasses import replace
 from datetime import datetime
 
 import pytest
+from conftest import TROUBLE_CODES
 from fakes import FakeEmbedder
 
 from pitstop.config import Settings
+from pitstop.core.sqlite_store import SqliteStore
 from pitstop.evals.cli import main
 
 CRV = "2022-honda-cr-v"
@@ -236,10 +238,37 @@ def test_questions_that_do_not_match_the_database_stop_the_run(settings, evals_d
     assert "crv-003: page 594 has none of its answer_text" in fails(settings, evals_dir, capsys)
 
 
+CODE = f"""
+- id: crv-038
+  vehicle_id: {CRV}
+  type: trouble_code
+  question: What does P0420 mean?
+  expected_records: [P0420]
+  key_facts: [Worn converter]
+"""
+
+
+def test_questions_the_manual_cannot_answer_are_not_searched(settings, evals_dir, capsys):
+    """Search only looks in the manual, so it isn't scored on recalls, specs and codes."""
+    gold = evals_dir / "gold" / f"{CRV}.yaml"
+    gold.write_text(GOLD + CODE)
+    assert "no trouble codes" in fails(settings, evals_dir, capsys)  # it's still checked
+    with SqliteStore.build(settings.db_path, FakeEmbedder().info) as store:
+        store.replace_trouble_codes(TROUBLE_CODES)
+
+    run(settings, evals_dir)
+
+    saved = evals_dir / "runs" / "20261211-090507" / "results.jsonl"
+    assert "crv-001" in saved.read_text()
+    assert "crv-038" not in saved.read_text()
+
+
 def test_nothing_to_score_is_explained(settings, evals_dir, capsys):
     decline = GOLD[GOLD.index("- id: crv-002") :]
     (evals_dir / "gold" / f"{CRV}.yaml").write_text(decline)
 
+    assert "nothing to score" in fails(settings, evals_dir, capsys)
+    (evals_dir / "gold" / f"{CRV}.yaml").write_text(CODE)
     assert "nothing to score" in fails(settings, evals_dir, capsys)
     assert "no vehicle ID" in fails(settings, evals_dir, capsys, "--vehicles", " ,")
 

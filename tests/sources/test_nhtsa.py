@@ -125,7 +125,6 @@ def test_safety_ratings_fetch_the_list_then_each_variant(fake_http, load_fixture
     assert awd.overall == "5"
     assert awd.rollover == "4"
     assert awd.rollover_risk == pytest.approx(0.164)
-    assert awd.ratings["SidePoleCrashRating"] == "5"
     assert {r.variant for r in snapshot.items} == {
         "2022 Honda CR-V SUV AWD",
         "2022 Honda CR-V SUV FWD",
@@ -166,3 +165,11 @@ def test_get_model_names_lists_each_model_once(fake_http, load_fixture):
     assert len(models) == len(set(models))  # NHTSA lists CR-V twice
     params = api.requests[0].url.params
     assert (params["make"], params["modelYear"]) == ("HONDA", "2022")
+
+
+def test_the_date_nhtsa_sends_when_it_has_none_is_not_kept():
+    body = {"results": [{"odiNumber": 1, "dateOfIncident": "12/31/1969"}]}
+
+    [complaint] = parse_complaints(body)
+
+    assert complaint.incident_date is None

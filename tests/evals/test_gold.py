@@ -114,6 +114,24 @@ def test_a_question_to_decline_has_no_answer(tmp_path, key):
         load_gold(write(tmp_path, TORQUE | {key: HORN.get(key, ["Horn"])}))
 
 
+def test_a_question_about_data_names_records_and_not_pages(tmp_path):
+    recall = without(without(HORN, "expected_pages"), "answer_text") | {
+        "type": "recall",
+        "expected_records": ["23V858000"],
+    }
+
+    [loaded] = load_gold(write(tmp_path, recall))
+    assert loaded.expected_records == ("23V858000",)
+    assert loaded.needs_data and not loaded.must_decline
+
+    with pytest.raises(GoldError, match="missing or empty 'expected_records'"):
+        load_gold(write(tmp_path, without(recall, "expected_records")))
+    with pytest.raises(GoldError, match="a 'recall' question can't have 'expected_pages'"):
+        load_gold(write(tmp_path, recall | {"expected_pages": [640]}))
+    with pytest.raises(GoldError, match="a 'fact' question can't have 'expected_records'"):
+        load_gold(write(tmp_path, HORN | {"expected_records": ["23V858000"]}))
+
+
 def test_a_question_can_name_the_right_picture(tmp_path):
     [horn] = load_gold(write(tmp_path, HORN | {"expected_figures": ["Horn Indicator"]}))
 
@@ -238,6 +256,24 @@ def test_problems_name_the_question_and_what_is_wrong(store, changes, problem):
     assert check_gold([question(**changes)], store) == [f"crv-001: {problem}"]
 
 
+@pytest.mark.parametrize(
+    ("kind", "record"),
+    [
+        ("recall", "23V858000"),
+        ("known_issue", "A24-011"),
+        ("spec", "44434"),
+        ("spec", "2022 Honda CR-V SUV AWD"),
+        ("trouble_code", "P0420"),
+    ],
+)
+def test_expected_records_must_be_in_the_database(store, data_path, kind, record):
+    asked = question(type=kind, expected_pages=(), answer_text=(), expected_records=(record, "X9"))
+    with SqliteStore.open(data_path) as with_data:
+        assert check_gold([asked], with_data) == [f"crv-001: no {kind} record 'X9' in the database"]
+    if kind != "trouble_code":  # the other database has no data at all
+        assert len(check_gold([asked], store)) == 2
+
+
 def test_every_question_is_checked(store):
     questions = [question(), question(id="crv-002", expected_pages=(594,))]
 
@@ -269,11 +305,12 @@ def test_practice_questions_do_not_copy_gold_questions():
     )
 
 
-def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
+def test_the_crv_set_has_questions_for_the_manual_and_the_data_and_some_to_decline():
     questions = load_gold(REPO_GOLD / f"{CRV}.yaml")
 
-    assert sum(not q.must_decline for q in questions) == 25
-    assert sum(q.must_decline for q in questions) == 5
+    assert sum(q.needs_data for q in questions) == 9
+    assert sum(q.must_decline for q in questions) == 6
+    assert len(questions) == 25 + 9 + 6
 
 
 @pytest.mark.integration
@@ -288,7 +325,7 @@ def test_the_repo_sets_match_the_stored_manual(path):
 @pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
 def test_practice_questions_have_their_own_right_passages():
     """A long table can answer two different questions, but most of the passages can't be shared."""
-    gold = [q for q in load_gold(REPO_GOLD / f"{CRV}.yaml") if not q.must_decline]
+    gold = [q for q in load_gold(REPO_GOLD / f"{CRV}.yaml") if q.expected_pages]
     practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
     with SqliteStore.open(REAL_DB) as store:
         right = {

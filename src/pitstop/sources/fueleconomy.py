@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from pitstop.core.car_data import Snapshot, Variant
 from pitstop.sources.http import HttpClient
-from pitstop.sources.snapshot import Snapshot
 from pitstop.vehicles import SourceNames
 
 logger = logging.getLogger(__name__)
@@ -39,29 +39,11 @@ class MenuOption:
     description: str
 
 
-@dataclass(frozen=True)
-class FuelEconomyVariant:
-    """One fueleconomy.gov variant. For electric vehicles the MPG fields hold MPGe."""
-
-    epa_id: str
-    epa_model: str  # e.g. 'CR-V AWD'
-    description: str  # the options-menu text
-    transmission: str | None
-    drive: str | None
-    engine: str | None  # e.g. '1.5L 4-cyl turbo'
-    fuel_type: str | None
-    city_mpg: int | None
-    highway_mpg: int | None
-    combined_mpg: int | None
-    vehicle_class: str | None
-    record: Mapping[str, Any]  # the full record, stored as JSON in the bundle
-
-
 def get_variants(
     http: HttpClient, names: SourceNames, year: int, *, refresh: bool = False
-) -> Snapshot[FuelEconomyVariant]:
+) -> Snapshot[Variant]:
     """Every variant across all of the vehicle's fueleconomy.gov model names."""
-    variants: list[FuelEconomyVariant] = []
+    variants: list[Variant] = []
     seen: set[str] = set()
     retrieved_on: date | None = None
 
@@ -111,11 +93,9 @@ def parse_options(body: Any) -> tuple[MenuOption, ...]:
     return tuple(options)
 
 
-def parse_vehicle(
-    record: Mapping[str, Any], epa_model: str, description: str
-) -> FuelEconomyVariant:
-    """Turn one `vehicle/{id}` record into a FuelEconomyVariant."""
-    return FuelEconomyVariant(
+def parse_vehicle(record: Mapping[str, Any], epa_model: str, description: str) -> Variant:
+    """Turn one `vehicle/{id}` record into a Variant."""
+    return Variant(
         epa_id=str(record.get("id", "")),
         epa_model=epa_model,
         description=description,
@@ -127,7 +107,6 @@ def parse_vehicle(
         highway_mpg=_int(record.get("highway08")),
         combined_mpg=_int(record.get("comb08")),
         vehicle_class=_text(record.get("VClass")),
-        record=dict(record),
     )
 
 

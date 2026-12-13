@@ -189,3 +189,20 @@ def test_an_html_page_instead_of_a_zip_fails_without_falling_back(fake_http, crv
     with pytest.raises(FetchError, match="content check"):
         get_tsbs(http, crv_names, 2022, today=lambda: date(2026, 12, 5))
     assert len(api.requests) == 2
+
+
+@pytest.mark.parametrize(
+    ("sent", "kept"),
+    [
+        ("The passengerâ\x80\x99s seat", "The passenger’s seat"),
+        ('"Service bulletin - Steering."', "Service bulletin - Steering."),
+        ('"The ""EPS"" light comes on."', 'The "EPS" light comes on.'),
+        ('Says "stop" and "go"', 'Says "stop" and "go"'),
+        ('"EPS" light comes on.', '"EPS" light comes on.'),
+        ("Café at 20° – fine", "Café at 20° – fine"),
+    ],
+)
+def test_faults_in_the_summaries_are_undone(tmp_path, crv_names, sent, kept):
+    [tsb] = load_tsbs([make_zip(tmp_path / "a.zip", tsv_row(summary=sent))], crv_names, 2022)
+
+    assert tsb.summary == kept

@@ -16,13 +16,12 @@ import io
 import logging
 import zipfile
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
+from pitstop.core.car_data import Snapshot, Tsb
 from pitstop.sources.http import CachedFile, FetchError, HttpClient
 from pitstop.sources.nhtsa import split_components
-from pitstop.sources.snapshot import Snapshot
 from pitstop.vehicles import SourceNames
 
 logger = logging.getLogger(__name__)
@@ -46,16 +45,6 @@ SUMMARY = 13
 FIELD_COUNT = 14
 
 
-@dataclass(frozen=True)
-class TsbSummary:
-    nhtsa_id: str  # NHTSA's ID, e.g. '10202869'
-    document_id: str | None  # the manufacturer's bulletin number, e.g. 'A21-081'
-    communication_type: str | None  # e.g. 'Service Bulletin/Repair Instructions'
-    communication_date: date | None
-    components: tuple[str, ...]  # NHTSA components, merged across the bulletin's rows
-    summary: str
-
-
 def file_periods(model_year: int, today: date) -> list[tuple[int, int]]:
     """The (start, end) years of every file that can hold bulletins for this model year.
 
@@ -76,7 +65,7 @@ def get_tsbs(
     *,
     today: Callable[[], date] = date.today,
     refresh: bool = False,
-) -> Snapshot[TsbSummary]:
+) -> Snapshot[Tsb]:
     """Download (or reuse) the bulk files for this model year and return its bulletins."""
     periods = file_periods(year, today())
     files = [_download(http, start, end, refresh) for start, end in periods[:-1]]
@@ -120,12 +109,12 @@ def _download_latest(http: HttpClient, start: int, end: int, *, refresh: bool) -
     return _download(http, start, end - 1, refresh)
 
 
-def load_tsbs(paths: Iterable[Path], names: SourceNames, year: int) -> tuple[TsbSummary, ...]:
+def load_tsbs(paths: Iterable[Path], names: SourceNames, year: int) -> tuple[Tsb, ...]:
     """Read bulletins for one vehicle from NHTSA's zip files, newest first."""
     make = names.nhtsa_make.strip().casefold()
     model = names.nhtsa_model.strip().casefold()
     model_year = str(year)
-    merged: dict[str, TsbSummary] = {}
+    merged: dict[str, Tsb] = {}
 
     for path in paths:
         malformed = 0
@@ -168,25 +157,41 @@ def _rows(path: Path) -> Iterable[list[str]]:
                 yield line.rstrip("\r\n").split("\t")
 
 
-def _parse_row(fields: list[str]) -> TsbSummary | None:
+def _parse_row(fields: list[str]) -> Tsb | None:
     nhtsa_id = fields[NHTSA_ID].strip()
     if not nhtsa_id:
         return None
-    return TsbSummary(
+    return Tsb(
         nhtsa_id=nhtsa_id,
         document_id=fields[DOCUMENT_ID].strip() or None,
         communication_type=fields[COMMUNICATION_TYPE].strip() or None,
         communication_date=_date(fields[COMMUNICATION_DATE]),
         components=split_components(fields[COMPONENTS]),
-        summary=fields[SUMMARY].strip(),
+        summary=_clean(fields[SUMMARY]),
     )
 
 
-def _merge(first: TsbSummary, other: TsbSummary) -> TsbSummary:
+def _clean(text: str) -> str:
+    """Undo two faults in NHTSA's files: quotes around a whole summary, and garbled apostrophes.
+
+    The apostrophe in "passenger’s" was saved as UTF-8 twice, which turns it into three
+    characters. Saving those as Latin-1 gives back the right bytes.
+    """
+    try:
+        text = text.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        pass  # it wasn't saved twice
+    text = text.strip()
+    if len(text) > 1 and text[0] == text[-1] == '"':
+        text = text[1:-1].replace('""', '"')
+    return text.strip()
+
+
+def _merge(first: Tsb, other: Tsb) -> Tsb:
     """Combine two rows of the same bulletin: union of components, the longer summary."""
     components = first.components + tuple(c for c in other.components if c not in first.components)
     summary = max(first.summary, other.summary, key=len)
-    return TsbSummary(
+    return Tsb(
         nhtsa_id=first.nhtsa_id,
         document_id=first.document_id or other.document_id,
         communication_type=first.communication_type or other.communication_type,

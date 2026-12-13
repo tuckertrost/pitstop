@@ -13,13 +13,12 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 from urllib.parse import quote
 
+from pitstop.core.car_data import Complaint, Recall, SafetyRating, Snapshot
 from pitstop.sources.http import HttpClient
-from pitstop.sources.snapshot import Snapshot
 from pitstop.vehicles import SourceNames
 
 logger = logging.getLogger(__name__)
@@ -35,53 +34,11 @@ MODELS_URL = f"{API}/products/vehicle/models"
 # The two APIs write dates differently (checked 2026-12-05):
 RECALL_DATE_FORMAT = "%d/%m/%Y"  # '27/07/2023' is 27 July 2023
 COMPLAINT_DATE_FORMAT = "%m/%d/%Y"  # '12/02/2026' is 2 December 2026
+NO_DATE = date(1969, 12, 31)  # what NHTSA sends when it has none: a computer's day zero
 
 # Complaints join several components with a bare comma ('STEERING,WHEELS'), but some component
 # names contain ', ' themselves ('FUEL SYSTEM, GASOLINE'). Split only on a comma with no space.
 COMPONENT_SEPARATOR = re.compile(r",(?! )")
-
-
-@dataclass(frozen=True)
-class Recall:
-    campaign_id: str  # NHTSA campaign number, e.g. '23V524000'
-    component: str
-    summary: str
-    consequence: str
-    remedy: str
-    notes: str | None
-    report_date: date | None
-    park_it: bool  # NHTSA says: don't drive until repaired
-    park_outside: bool  # NHTSA says: park outside, fire risk
-    over_the_air: bool  # fixed by a software update
-
-
-@dataclass(frozen=True)
-class Complaint:
-    """One owner complaint. The partial VIN NHTSA includes is deliberately not kept."""
-
-    odi_id: str
-    components: tuple[str, ...]
-    summary: str
-    crash: bool
-    fire: bool
-    injuries: int
-    deaths: int
-    date_filed: date | None
-    incident_date: date | None
-
-
-@dataclass(frozen=True)
-class SafetyRating:
-    """NCAP ratings for one variant, e.g. '2022 Honda CR-V SUV AWD'. Stars are '1' to '5'."""
-
-    nhtsa_vehicle_id: int
-    variant: str
-    overall: str | None
-    front_crash: str | None
-    side_crash: str | None
-    rollover: str | None
-    rollover_risk: float | None  # chance of rollover in a single-vehicle crash, 0 to 1
-    ratings: Mapping[str, Any]  # the full NHTSA record, stored as JSON in the bundle
 
 
 def get_model_names(
@@ -191,7 +148,6 @@ def parse_safety_rating(record: Mapping[str, Any]) -> SafetyRating:
         side_crash=_text(record.get("OverallSideCrashRating")),
         rollover=_text(record.get("RolloverRating")),
         rollover_risk=float(risk) if isinstance(risk, int | float) else None,
-        ratings=dict(record),
     )
 
 
@@ -229,7 +185,8 @@ def _date(value: Any, fmt: str) -> date | None:
     if text is None:
         return None
     try:
-        return datetime.strptime(text, fmt).date()
+        day = datetime.strptime(text, fmt).date()
     except ValueError:
         logger.warning("unreadable date %r (expected %s)", text, fmt)
         return None
+    return None if day == NO_DATE else day

@@ -13,15 +13,14 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from pitstop.core.car_data import Cause, Snapshot, TroubleCode
 from pitstop.sources.http import CachedFile, HttpClient
-from pitstop.sources.snapshot import Snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -41,24 +40,6 @@ CODE_PATTERN = re.compile(r"^[PBCU][0-3][0-9A-F]{3}$")
 
 # libyaml's C loader reads the 13 MB P0 file in about a second; the pure-Python one is far slower.
 _YamlLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-
-
-@dataclass(frozen=True)
-class Cause:
-    label: str
-    likelihood: str | None  # 'high', 'medium' or 'low'
-
-
-@dataclass(frozen=True)
-class TroubleCode:
-    code: str  # e.g. 'P0420'
-    category: str  # 'powertrain', 'body', 'chassis' or 'network'
-    title: str
-    description: str
-    causes: tuple[Cause, ...]
-    symptoms: tuple[str, ...]
-    related_codes: tuple[str, ...]
-    check_engine_light: bool | None  # whether the code turns on the check-engine light
 
 
 def get_trouble_codes(http: HttpClient, *, refresh: bool = False) -> Snapshot[TroubleCode]:
