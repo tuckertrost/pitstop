@@ -55,7 +55,7 @@ def test_a_manual_with_no_text_is_refused(tmp_path):
         store_manual(vehicle, cleaning, [], [], {}, store, embedder)
 
 
-def test_only_checked_descriptions_are_stored(tmp_path):
+def test_only_checked_descriptions_are_stored_and_searched(tmp_path):
     """A draft may name the wrong warning."""
     [vehicle] = [v for v in load_vehicles(PROJECT_ROOT / "vehicles.yaml") if v.year == 2022]
     line = Line((Span("Comes on when fuel is low.", "Sans", 9, False),), (60, 100, 200, 110))
@@ -83,4 +83,8 @@ def test_only_checked_descriptions_are_stored(tmp_path):
         )
 
         assert store.figures(vehicle.vehicle_id) == stored
+        [found] = store.keyword_search(vehicle.vehicle_id, "hood", k=5)
+        assert found.chunk.chunk_id == stored[0].chunk_id
+        assert store.keyword_search(vehicle.vehicle_id, "check engine", k=5) == []
+    assert "Hood Open\nA car." in embedder.texts
     assert [(f.words, f.looks) for f in stored] == [("Hood Open", "A car."), ("", "")]

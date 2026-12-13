@@ -8,6 +8,9 @@ Two searches run side by side, because each misses things the other finds:
 Their scores can't be compared, so the results are merged by rank (reciprocal rank fusion): a
 chunk scores 1 / (60 + its rank) in each list it's in. Chunks found by both searches rise to
 the top.
+
+Both also look through the descriptions of warning lights and dashboard messages. One that
+matches brings up the chunk that explains it, not a result of its own.
 """
 
 from __future__ import annotations

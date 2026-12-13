@@ -222,7 +222,15 @@ def test_questions_that_match_the_manual_have_no_problems(store):
         ),
         (
             {"expected_figures": ("Horn Indicator",)},
-            "no picture named 'Horn Indicator' is on its pages",
+            "no symbol named 'Horn Indicator' is on its pages",
+        ),
+        (  # it's there, but it's a message that comes with the light
+            {
+                "expected_pages": (594,),
+                "answer_text": ("tire is cold",),
+                "expected_figures": ("Tire Pressure Message",),
+            },
+            "no symbol named 'Tire Pressure Message' is on its pages",
         ),
     ],
 )

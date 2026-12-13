@@ -183,6 +183,8 @@
     - "Turn the engine off for at least 10 minutes"
     - "Have a dealer check it, even if it stops flashing"
     - "If it flashes again after restarting, drive to the nearest dealer at 31 mph or less"
+  expected_figures:
+    - "Malfunction Indicator Lamp"
 
 - id: crv-016
   vehicle_id: 2022-honda-cr-v
@@ -199,6 +201,8 @@
     - "Set the pressure in all four tires while they're cold"
     - "Calibrate the tire pressure system (TPMS) after adding air"
     - "Calibration takes about 30 minutes of driving"
+  expected_figures:
+    - "Low Tire Pressure/TPMS Indicator"
 
 - id: crv-017
   vehicle_id: 2022-honda-cr-v
@@ -212,6 +216,8 @@
     - "It's a problem with the electric power steering"
     - "Stop somewhere safe and restart the engine"
     - "If the light stays on, have a dealer check it right away"
+  expected_figures:
+    - "Electric Power Steering (EPS) System Indicator"
 
 - id: crv-018
   vehicle_id: 2022-honda-cr-v
@@ -224,6 +230,8 @@
   key_facts:
     - "Cool the cabin with the climate control, with the defroster aimed at the camera"
     - "The driver assist systems come back once it cools"
+  expected_figures:
+    - "temperature inside the front sensor camera is too high"
 
 - id: crv-019
   vehicle_id: 2022-honda-cr-v
@@ -248,6 +256,8 @@
     - "turns the ECON mode on and off"
   key_facts:
     - "ECON mode is on, which saves fuel"
+  expected_figures:
+    - "ECON Mode Indicator"
 
 - id: crv-021
   vehicle_id: 2022-honda-cr-v
@@ -260,6 +270,8 @@
   key_facts:
     - "It's the stability control (VSA) light"
     - "Blinking means the system is working to keep the car stable"
+  expected_figures:
+    - "(VSA®) System Indicator"
 
 - id: crv-022
   vehicle_id: 2022-honda-cr-v

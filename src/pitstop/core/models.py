@@ -77,6 +77,15 @@ class Figure:
     looks: str = ""  # how it looks, for those who don't know it; "" if not described
 
     @property
+    def search_text(self) -> str:
+        """What search looks through to find it; "" if it isn't described.
+
+        Its name isn't part of it. That moved a light up when asked for by name, but pushed more
+        of the right answers to the practice questions out of the top 5.
+        """
+        return "\n".join(text for text in (self.words, self.looks) if text)
+
+    @property
     def storage_key(self) -> str:
         """Its file inside the `figures` folder."""
         return f"{self.figure_id}.webp"

@@ -1,4 +1,5 @@
 import sqlite3
+from dataclasses import replace
 
 import pytest
 from fakes import FakeEmbedder
@@ -55,7 +56,9 @@ def add(
 ) -> None:
     document = Document(f"{vehicle_id}/owners-manual", vehicle_id, "owners_manual")
     embeddings = EMBEDDER.embed([c.text for c in chunks])
-    store.replace_vehicle(vehicle(vehicle_id), [document], chunks, embeddings, figures or [])
+    figures = figures or []
+    described = {f.figure_id: EMBEDDER.embed([f.search_text])[0] for f in figures if f.search_text}
+    store.replace_vehicle(vehicle(vehicle_id), [document], chunks, embeddings, figures, described)
 
 
 def ids(results) -> list[str]:
@@ -235,6 +238,83 @@ def test_vector_search_returns_the_closest_first(store):
     assert ids(results) == [f"{CRV}/owners-manual/0002", f"{CRV}/owners-manual/0003"]
     assert results[0].score == pytest.approx(1, abs=1e-3)  # cosine similarity
     assert results[0].score > results[1].score
+
+
+def test_a_described_picture_brings_up_the_chunk_that_explains_it(path, store):
+    light = chunk(1, "Comes on when the fuel is low.")
+    add(
+        store,
+        light,
+        chunk(2, "Check the fuse."),
+        figures=[
+            figure("pump", looks="A pump with an oil stain."),
+            figure("plain"),  # not described, so there's nothing to find it by
+        ],
+    )
+
+    by_meaning = store.vector_search(CRV, EMBEDDER.embed(["oil"])[0], k=2)
+    by_words = store.keyword_search(CRV, "pumps", k=2)
+
+    assert ids(by_meaning)[0] == ids(by_words)[0] == light.chunk_id
+    assert by_words[0].chunk == light  # the explanation, not the description
+    assert counts(path)["chunk_vectors"] == counts(path)["chunk_fts"] == 3
+
+
+def test_a_chunk_comes_back_once_however_many_of_its_pictures_match(path, store):
+    """Its pictures must not use up the places of other chunks either."""
+    pictures = [figure(f"p{n}", words=f"Oil {n}") for n in range(9)]
+    add(
+        store,
+        chunk(1, "Comes on when the oil is low."),
+        chunk(2, "Change the oil filter at the tire shop."),
+        chunk(3, "Check the fuse. Oil doesn't matter."),
+        figures=[*pictures, replace(pictures[0], page=90)],  # printed twice
+    )
+
+    by_meaning = store.vector_search(CRV, EMBEDDER.embed(["oil"])[0], k=3)
+    by_words = store.keyword_search(CRV, "oil", k=3)
+
+    assert counts(path)["chunk_fts"] == counts(path)["chunk_vectors"] == 3 + 9
+    assert len(set(ids(by_meaning))) == len(by_meaning) == 3
+    assert len(set(ids(by_words))) == len(by_words) == 3
+    for results in (by_meaning, by_words):  # each by its best match
+        scores = [r.score for r in results]
+        assert scores == sorted(scores, reverse=True)
+        assert ids(results)[0].endswith("0001")
+
+
+def test_a_chunk_is_ranked_by_whichever_matches_best_its_text_or_a_picture(store):
+    add(
+        store,
+        chunk(1, "Tire, fuse and audio: a long page that says pump only once, among other words."),
+        chunk(2, "Oil, oil and tire. The pump is here."),
+        figures=[figure("a1", words="Oil pump")],
+    )
+
+    assert ids(store.vector_search(CRV, EMBEDDER.embed(["oil"])[0], k=2))[0].endswith("0001")
+    assert ids(store.keyword_search(CRV, "pump", k=2))[0].endswith("0001")
+
+
+def test_a_described_picture_without_text_around_it_cant_be_found(path, store):
+    add(store, chunk(1, "Fuse."), figures=[figure("cover", None, looks="A car by a lake.")])
+
+    assert store.keyword_search(CRV, "lake", k=5) == []
+    assert counts(path)["chunk_fts"] == 1
+    assert [f.looks for f in store.figures(CRV)] == ["A car by a lake."]
+
+
+def test_storing_a_vehicle_again_forgets_its_old_descriptions(path, store):
+    add(store, chunk(1, "Fuse."), figures=[figure("a1", words="Hood Opn")])
+    add(store, chunk(1, "Fuse."), figures=[figure("a1", words="Hood Open")])
+
+    assert store.keyword_search(CRV, "opn", k=5) == []
+    assert len(store.keyword_search(CRV, "open", k=5)) == 1
+    assert counts(path)["chunk_vectors"] == 2
+
+
+def test_a_description_without_an_embedding_is_refused(store):
+    with pytest.raises(ValueError, match="honda/a1 has a description but no embedding"):
+        store.replace_vehicle(vehicle(), [], [], [], [figure("a1", None, words="Hood Open")])
 
 
 def test_keyword_search_matches_word_forms_headings_and_codes(store):

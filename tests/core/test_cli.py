@@ -33,6 +33,19 @@ def test_prints_pages_headings_and_text(settings):
     )
 
 
+def test_pictures_are_listed_under_their_chunk_if_asked_for(settings):
+    text = search(settings, CRV, "tire pressure", "-k", "2", "--pictures")
+
+    folder = settings.data_dir / "figures" / "honda"
+    first, second = text.strip().split("\n\n")
+    assert first.endswith(
+        f"is cold.\n   [Low Tire Pressure Indicator] {folder / 'a1b2c3.webp'}\n"
+        f"   [Low Tire Pressure Message] {folder / 'd4e5f6.webp'}"
+    )
+    assert ".webp" not in second
+    assert ".webp" not in search(settings, CRV, "tire pressure")
+
+
 def test_long_text_is_shortened_unless_full(settings, monkeypatch):
     monkeypatch.setattr("pitstop.core.cli.PREVIEW_CHARS", 20)
     assert PREVIEW_CHARS > 20
@@ -87,6 +100,28 @@ def test_real_questions_find_their_page(question, page):
     results = [line for line in out.getvalue().splitlines() if line[:1].isdigit()]
     assert len(results) == 8
     assert any(f". {page} |" in line for line in results)
+
+
+# --- M4's done-when check ---
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not REAL.db_path.exists(), reason="run `pitstop-ingest build` first")
+@pytest.mark.parametrize(
+    "question",
+    ["what is the tire pressure light", "a light like a horseshoe with an exclamation point"],
+)
+def test_asking_about_the_tire_pressure_light_returns_its_picture(question):
+    out = io.StringIO()
+
+    main([CRV, question, "--pictures"], settings=REAL, out=out)
+
+    names = {
+        line.split("]")[0].strip(" [")
+        for line in out.getvalue().splitlines()
+        if "honda/b2d929eae4db.webp" in line
+    }
+    assert names == {"Low Tire Pressure/TPMS Indicator"}
 
 
 @pytest.mark.integration

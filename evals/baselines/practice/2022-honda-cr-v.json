@@ -1,15 +1,15 @@
 {
   "vehicle_id": "2022-honda-cr-v",
   "details": {
-    "Run": "2026-12-12 18:08:35",
+    "Run": "2026-12-12 23:30:24",
     "Question set": "practice",
     "Vehicles": "2022-honda-cr-v",
     "Embedding model": "BAAI/bge-small-en-v1.5 (384 dimensions, fastembed)",
     "Results checked per question": "20",
-    "Database": "c941ff0f20c5",
+    "Database": "f741c90a4cd6",
     "Questions": "75ae0c0c0160",
-    "Code": "89c868667188",
-    "Commit": "50ea315 with uncommitted changes"
+    "Code": "5aeefbbb7b3f",
+    "Commit": "b2b20d7 with uncommitted changes"
   },
   "questions": {
     "crv-p01": {
@@ -24,8 +24,8 @@
     },
     "crv-p03": {
       "fingerprint": "b3793b0a6b4f",
-      "page_rank": 6,
-      "passage_rank": 6
+      "page_rank": 7,
+      "passage_rank": 7
     },
     "crv-p04": {
       "fingerprint": "6d1c10fb6ac3",
@@ -54,8 +54,8 @@
     },
     "crv-p09": {
       "fingerprint": "d70da6c7849a",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-p10": {
       "fingerprint": "96eea5ed0110",
@@ -110,12 +110,12 @@
     "crv-p20": {
       "fingerprint": "a2afd2206f41",
       "page_rank": 1,
-      "passage_rank": 2
+      "passage_rank": 3
     },
     "crv-p21": {
       "fingerprint": "b59d26596b65",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-p22": {
       "fingerprint": "79a18cc919b8",
@@ -134,8 +134,8 @@
     },
     "crv-p25": {
       "fingerprint": "d5f91f73da1a",
-      "page_rank": 1,
-      "passage_rank": 1
+      "page_rank": 2,
+      "passage_rank": 2
     },
     "crv-p26": {
       "fingerprint": "4b4ba5c20170",
@@ -154,8 +154,8 @@
     },
     "crv-p29": {
       "fingerprint": "8e27f8871855",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-p30": {
       "fingerprint": "665fd104f982",
@@ -179,8 +179,8 @@
     },
     "crv-p34": {
       "fingerprint": "8caafc9c1c21",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-p35": {
       "fingerprint": "ef2651429af7",
@@ -219,8 +219,8 @@
     },
     "crv-p42": {
       "fingerprint": "fae927eaf16c",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 4,
+      "passage_rank": 4
     },
     "crv-p43": {
       "fingerprint": "fec66d7f1e1f",
@@ -229,13 +229,13 @@
     },
     "crv-p44": {
       "fingerprint": "64cd5b73f629",
-      "page_rank": 8,
-      "passage_rank": 8
+      "page_rank": 10,
+      "passage_rank": 10
     },
     "crv-p45": {
       "fingerprint": "308db8509e3e",
-      "page_rank": 1,
-      "passage_rank": 3
+      "page_rank": 2,
+      "passage_rank": 4
     },
     "crv-p46": {
       "fingerprint": "5b1e28f4c322",
@@ -254,13 +254,13 @@
     },
     "crv-p49": {
       "fingerprint": "61054e19f3a6",
-      "page_rank": 3,
-      "passage_rank": 3
+      "page_rank": 4,
+      "passage_rank": 4
     },
     "crv-p50": {
       "fingerprint": "f1e35f41ef82",
-      "page_rank": 1,
-      "passage_rank": 1
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-p51": {
       "fingerprint": "32df9188c4b9",
@@ -294,7 +294,7 @@
     },
     "crv-p57": {
       "fingerprint": "ebb369992ac2",
-      "page_rank": 2,
+      "page_rank": 1,
       "passage_rank": 4
     },
     "crv-p58": {
@@ -349,8 +349,8 @@
     },
     "crv-p68": {
       "fingerprint": "910a22b25cff",
-      "page_rank": 2,
-      "passage_rank": 3
+      "page_rank": 1,
+      "passage_rank": 1
     },
     "crv-p69": {
       "fingerprint": "337ccc398aa6",
@@ -359,7 +359,7 @@
     },
     "crv-p70": {
       "fingerprint": "e962cdd45a1d",
-      "page_rank": 9,
+      "page_rank": 8,
       "passage_rank": 18
     },
     "crv-p71": {
@@ -369,13 +369,13 @@
     },
     "crv-p72": {
       "fingerprint": "56854c005828",
-      "page_rank": 1,
-      "passage_rank": 1
+      "page_rank": 2,
+      "passage_rank": 2
     },
     "crv-p73": {
       "fingerprint": "96c2b3e82a80",
-      "page_rank": 11,
-      "passage_rank": 11
+      "page_rank": 9,
+      "passage_rank": 9
     },
     "crv-p74": {
       "fingerprint": "1cbb859c251f",
@@ -394,8 +394,8 @@
     },
     "crv-p77": {
       "fingerprint": "4e6eb9467edb",
-      "page_rank": 8,
-      "passage_rank": 8
+      "page_rank": 9,
+      "passage_rank": 9
     },
     "crv-p78": {
       "fingerprint": "30bc84799361",
@@ -404,8 +404,8 @@
     },
     "crv-p79": {
       "fingerprint": "768ef6a840cc",
-      "page_rank": 3,
-      "passage_rank": 5
+      "page_rank": 4,
+      "passage_rank": 6
     },
     "crv-p80": {
       "fingerprint": "3fccc0466781",
@@ -414,13 +414,13 @@
     },
     "crv-p81": {
       "fingerprint": "41c5cad11b07",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-p82": {
       "fingerprint": "af55648e6433",
-      "page_rank": 11,
-      "passage_rank": 11
+      "page_rank": 10,
+      "passage_rank": 10
     },
     "crv-p83": {
       "fingerprint": "3c6803126869",
@@ -449,8 +449,8 @@
     },
     "crv-p90": {
       "fingerprint": "a4ae1828c894",
-      "page_rank": 4,
-      "passage_rank": 4
+      "page_rank": 2,
+      "passage_rank": 2
     },
     "crv-p91": {
       "fingerprint": "a4a43b29e3c0",
@@ -459,103 +459,103 @@
     },
     "crv-p92": {
       "fingerprint": "06ee298cf2aa",
-      "page_rank": null,
-      "passage_rank": null
+      "page_rank": 2,
+      "passage_rank": 2
     },
     "crv-p93": {
       "fingerprint": "a6fc5c3e8dc8",
-      "page_rank": 15,
-      "passage_rank": 15
-    },
-    "crv-p94": {
-      "fingerprint": "6ab831aa22fa",
-      "page_rank": 20,
-      "passage_rank": 20
-    },
-    "crv-p95": {
-      "fingerprint": "9d0aec36149e",
-      "page_rank": null,
-      "passage_rank": null
-    },
-    "crv-p96": {
-      "fingerprint": "fd3177787ee2",
-      "page_rank": null,
-      "passage_rank": null
-    },
-    "crv-p97": {
-      "fingerprint": "da83d9a934a0",
-      "page_rank": null,
-      "passage_rank": null
-    },
-    "crv-p98": {
-      "fingerprint": "f12bf8874782",
-      "page_rank": null,
-      "passage_rank": null
-    },
-    "crv-p99": {
-      "fingerprint": "d09317680128",
-      "page_rank": 8,
-      "passage_rank": 8
-    },
-    "crv-p100": {
-      "fingerprint": "ce4762df4d37",
-      "page_rank": 3,
-      "passage_rank": 3
-    },
-    "crv-p101": {
-      "fingerprint": "079995d05f8e",
-      "page_rank": 18,
-      "passage_rank": 18
-    },
-    "crv-p102": {
-      "fingerprint": "8ff9c97e466c",
-      "page_rank": 3,
-      "passage_rank": 3
-    },
-    "crv-p103": {
-      "fingerprint": "18a7c3306490",
-      "page_rank": null,
-      "passage_rank": null
-    },
-    "crv-p104": {
-      "fingerprint": "39a9e716a65a",
-      "page_rank": null,
-      "passage_rank": null
-    },
-    "crv-p105": {
-      "fingerprint": "7827a4be057b",
-      "page_rank": 2,
-      "passage_rank": null
-    },
-    "crv-p106": {
-      "fingerprint": "597bc2c0cff8",
       "page_rank": 1,
       "passage_rank": 1
     },
-    "crv-p107": {
-      "fingerprint": "5d924b68362f",
-      "page_rank": null,
-      "passage_rank": null
+    "crv-p94": {
+      "fingerprint": "6ab831aa22fa",
+      "page_rank": 1,
+      "passage_rank": 1
     },
-    "crv-p108": {
-      "fingerprint": "607c7a0d4d75",
+    "crv-p95": {
+      "fingerprint": "9d0aec36149e",
       "page_rank": 2,
       "passage_rank": 2
     },
-    "crv-p109": {
-      "fingerprint": "7fa269fc2d4c",
-      "page_rank": 2,
-      "passage_rank": 2
+    "crv-p96": {
+      "fingerprint": "fd3177787ee2",
+      "page_rank": 5,
+      "passage_rank": 5
     },
-    "crv-p110": {
-      "fingerprint": "8e13d7423e26",
+    "crv-p97": {
+      "fingerprint": "da83d9a934a0",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p98": {
+      "fingerprint": "f12bf8874782",
+      "page_rank": 4,
+      "passage_rank": 4
+    },
+    "crv-p99": {
+      "fingerprint": "d09317680128",
       "page_rank": 3,
       "passage_rank": 3
     },
+    "crv-p100": {
+      "fingerprint": "ce4762df4d37",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p101": {
+      "fingerprint": "079995d05f8e",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p102": {
+      "fingerprint": "8ff9c97e466c",
+      "page_rank": 2,
+      "passage_rank": 2
+    },
+    "crv-p103": {
+      "fingerprint": "18a7c3306490",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p104": {
+      "fingerprint": "39a9e716a65a",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p105": {
+      "fingerprint": "7827a4be057b",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p106": {
+      "fingerprint": "597bc2c0cff8",
+      "page_rank": 5,
+      "passage_rank": 5
+    },
+    "crv-p107": {
+      "fingerprint": "5d924b68362f",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p108": {
+      "fingerprint": "607c7a0d4d75",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p109": {
+      "fingerprint": "7fa269fc2d4c",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
+    "crv-p110": {
+      "fingerprint": "8e13d7423e26",
+      "page_rank": 1,
+      "passage_rank": 1
+    },
     "crv-p111": {
       "fingerprint": "e004c43382c9",
-      "page_rank": null,
-      "passage_rank": null
+      "page_rank": 1,
+      "passage_rank": 1
     }
   }
 }

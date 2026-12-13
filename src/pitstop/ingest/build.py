@@ -54,6 +54,8 @@ def store_manual(
     others = store.figure_ids(except_vehicle=vehicle.vehicle_id)
     folder = PictureFolder(store.figures_dir, vehicle.make, others)
     figures = [_described(_stored(crop, folder, drafts, chunks), descriptions) for crop in crops]
+    described = {f.figure_id: f.search_text for f in figures if f.search_text}
+    figure_embeddings = dict(zip(described, embedder.embed(list(described.values())), strict=True))
     store.replace_vehicle(
         Vehicle(
             vehicle_id=vehicle.vehicle_id,
@@ -66,6 +68,7 @@ def store_manual(
         chunks,
         embeddings,
         figures,
+        figure_embeddings,
     )
     folder.remove_unused(store.figure_ids())
     return figures

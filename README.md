@@ -91,7 +91,8 @@ again. Drafts that aren't checked aren't used:
 VISION_MODEL=gemma3:27b uv run pitstop-ingest describe --vehicles 2022-honda-cr-v
 ```
 
-Then search it. This prints the chunks that best match, with their page numbers and headings:
+Then search it. This prints the chunks that best match, with their page numbers and headings. Add
+`--pictures` to list the file of each picture that belongs to them:
 
 ```bash
 uv run pitstop-search 2022-honda-cr-v "tire pressure"

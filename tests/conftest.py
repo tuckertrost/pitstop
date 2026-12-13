@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ import httpx
 import pytest
 from fakes import FakeEmbedder
 
-from pitstop.core.models import Chunk, Document, Vehicle
+from pitstop.core.models import Chunk, Document, Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.sources.http import HttpClient
 from pitstop.vehicles import SourceNames
@@ -100,6 +101,24 @@ MANUALS = {
     ],
 }
 
+# The CR-V's first chunk has this light, and a message that can come with it. They aren't
+# described, so search can't find them by themselves.
+TIRE_LIGHT = Figure(
+    "honda/a1b2c3",
+    "2022-honda-cr-v",
+    "2022-honda-cr-v/owners-manual/0001",
+    "symbol",
+    "Low Tire Pressure Indicator",
+    594,
+    "m.pdf",
+    596,
+    120,
+    80,
+)
+TIRE_MESSAGE = replace(
+    TIRE_LIGHT, figure_id="honda/d4e5f6", kind="picture", name="Low Tire Pressure Message"
+)
+
 
 @pytest.fixture
 def db_path(tmp_path):
@@ -130,6 +149,7 @@ def db_path(tmp_path):
                 [document],
                 chunks,
                 embedder.embed([c.text for c in chunks]),
+                [TIRE_LIGHT, TIRE_MESSAGE] if vehicle_id == TIRE_LIGHT.vehicle_id else [],
             )
     return path
 

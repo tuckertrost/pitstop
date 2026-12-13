@@ -32,7 +32,7 @@ from typing import Any
 
 import yaml
 
-from pitstop.core.models import Chunk
+from pitstop.core.models import Chunk, Figure
 from pitstop.core.store import Store
 
 ANSWERABLE_TYPES = ("fact", "procedure", "warning_light", "image", "variant")
@@ -70,7 +70,7 @@ class GoldQuestion:
     expected_pages: tuple[int, ...] = ()  # printed page numbers; any one of them is right
     answer_text: tuple[str, ...] = ()  # short phrases from the manual; any one is enough
     key_facts: tuple[str, ...] = ()  # what a written answer must say, for the M5 evals
-    expected_figures: tuple[str, ...] = ()  # words from the name of a right picture; optional
+    expected_figures: tuple[str, ...] = ()  # words from a right symbol's name; optional
 
     @property
     def must_decline(self) -> bool:
@@ -88,6 +88,18 @@ class GoldQuestion:
         """True if the chunk is on an expected page and contains the answer."""
         return self.on_expected_page(chunk) and any(
             contains(chunk.text, phrase) for phrase in self.answer_text
+        )
+
+    def expects_figure(self, figure: Figure) -> bool:
+        """True if this is the light or message the question is about, on an expected page.
+
+        Only symbols count. A light's row also has the messages that can come with it, and those
+        have the light's name too.
+        """
+        return (
+            figure.kind == "symbol"
+            and figure.page in self.expected_pages
+            and any(contains(figure.name, words) for words in self.expected_figures)
         )
 
 
@@ -153,9 +165,9 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
             problems += [f"{question.id}: {p!r} isn't on any of its pages" for p in missing]
         figures = [f for page in chunks for f in store.figures_on_page(question.vehicle_id, page)]
         problems += [
-            f"{question.id}: no picture named {words!r} is on its pages"
+            f"{question.id}: no symbol named {words!r} is on its pages"
             for words in question.expected_figures
-            if not any(contains(figure.name, words) for figure in figures)
+            if not any(f.kind == "symbol" and contains(f.name, words) for f in figures)
         ]
     return problems
 
