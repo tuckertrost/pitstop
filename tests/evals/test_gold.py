@@ -13,7 +13,15 @@ from pitstop.ingest.normalize import clean_manual
 from pitstop.vehicles import load_vehicles
 
 CRV = "2022-honda-cr-v"
-REPO_GOLD = Path(__file__).resolve().parents[2] / "evals" / "gold"
+EVALS = Path(__file__).resolve().parents[2] / "evals"
+REPO_GOLD = EVALS / "gold"
+REPO_SETS = sorted([*REPO_GOLD.glob("*.yaml"), *(EVALS / "practice").glob("*.yaml")])
+
+
+def set_name(path: Path) -> str:
+    return f"{path.parent.name}/{path.stem}"
+
+
 SETTINGS = load_settings({})
 REAL_DB = SETTINGS.db_path
 
@@ -217,12 +225,29 @@ def test_every_question_is_checked(store):
     assert check_gold(questions, store) == ["crv-002: page 594 has none of its answer_text"]
 
 
-# --- the gold sets in this project ----------------------------------------------------------
+# --- the question sets in this project ------------------------------------------------------
 
 
-@pytest.mark.parametrize("path", sorted(REPO_GOLD.glob("*.yaml")), ids=lambda p: p.stem)
-def test_the_repo_gold_sets_load(path):
+@pytest.mark.parametrize("path", REPO_SETS, ids=set_name)
+def test_the_repo_sets_load(path):
     assert load_gold(path)
+
+
+def test_practice_questions_do_not_copy_gold_questions():
+    """Tuning on the practice set must not be tuning on the test."""
+
+    def plain(texts) -> set[str]:
+        return {" ".join(re.findall(r"\w+", text.casefold())) for text in texts}
+
+    gold = load_gold(REPO_GOLD / f"{CRV}.yaml")
+    practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
+
+    assert len(practice) == 89
+    assert not {q.id for q in gold} & {q.id for q in practice}
+    assert not plain(q.question for q in gold) & plain(q.question for q in practice)
+    assert not plain(p for q in gold for p in q.answer_text) & plain(
+        p for q in practice for p in q.answer_text
+    )
 
 
 def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
@@ -234,13 +259,42 @@ def test_the_crv_set_has_25_questions_to_answer_and_5_to_decline():
 
 @pytest.mark.integration
 @pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
-def test_the_crv_set_matches_the_real_manual():
+@pytest.mark.parametrize("path", REPO_SETS, ids=set_name)
+def test_the_repo_sets_match_the_stored_manual(path):
     with SqliteStore.open(REAL_DB) as store:
-        assert check_gold(load_gold(REPO_GOLD / f"{CRV}.yaml"), store) == []
+        assert check_gold(load_gold(path), store) == []
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("path", sorted(REPO_GOLD.glob("*.yaml")), ids=lambda p: p.stem)
+@pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
+def test_practice_questions_have_their_own_right_passages():
+    """A long table can answer two different questions, but most of the passages can't be shared."""
+    gold = [q for q in load_gold(REPO_GOLD / f"{CRV}.yaml") if not q.must_decline]
+    practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
+    with SqliteStore.open(REAL_DB) as store:
+        right = {
+            q.id: {
+                chunk.chunk_id
+                for page in q.expected_pages
+                for chunk in store.chunks_on_page(CRV, page)
+                if q.is_answered_by(chunk)
+            }
+            for q in [*gold, *practice]
+        }
+
+    def mostly_shared(a: set[str], b: set[str]) -> bool:
+        return len(a & b) > min(len(a), len(b)) / 2
+
+    assert [
+        f"{p.id} and {g.id}"
+        for p in practice
+        for g in gold
+        if mostly_shared(right[p.id], right[g.id])
+    ] == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("path", REPO_SETS, ids=set_name)
 def test_expected_pages_are_right_in_the_manual_itself(path):
     """`check_gold` can be off by a page where a chunk covers two. The manual's pages can't."""
     [vehicle] = [v for v in load_vehicles(SETTINGS.vehicles_file) if v.vehicle_id == path.stem]

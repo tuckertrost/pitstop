@@ -171,6 +171,41 @@ def test_two_vehicles(settings, evals_dir):
     assert CRV not in one
 
 
+def test_practice_questions_have_their_own_baseline(settings, evals_dir):
+    practice = evals_dir / "practice" / f"{CRV}.yaml"
+    practice.parent.mkdir()
+    practice.write_text(SENSOR)
+    run(settings, evals_dir, "--save-baseline")
+    gold_baseline = evals_dir / "baselines" / f"{CRV}.json"
+    saved = gold_baseline.read_text()
+
+    hint = "Save one with --questions practice --save-baseline."
+    assert hint in run(settings, evals_dir, "--questions", "practice")
+    first = run(settings, evals_dir, "--questions", "practice", "--save-baseline")
+    again = run(settings, evals_dir, "--questions", "practice")
+
+    assert "1 questions: 1 scored" in first
+    assert "- Question set: practice" in first
+    assert "Target" not in first
+    assert all("Target" not in f.read_text() for f in evals_dir.glob("runs/*-[23]/summary.md"))
+    assert "Compared with the baseline" not in first
+    assert "Compared with the baseline" in again and "Not compared" not in again
+    assert gold_baseline.read_text() == saved
+
+
+def test_a_path_is_not_a_vehicle_id(settings, evals_dir, capsys):
+    """It could save practice scores over the gold baseline."""
+    practice = evals_dir / "practice" / f"{CRV}.yaml"
+    practice.parent.mkdir()
+    practice.write_text(SENSOR)
+
+    with pytest.raises(SystemExit):
+        run(settings, evals_dir, "--vehicles", f"../practice/{CRV}", "--save-baseline")
+
+    assert f"takes vehicle IDs, not paths: ../practice/{CRV}" in capsys.readouterr().err
+    assert not (evals_dir / "baselines").exists()
+
+
 def test_runs_in_the_same_second_are_both_kept(settings, evals_dir):
     for _ in range(3):
         run(settings, evals_dir)
