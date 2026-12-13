@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 import pymupdf
 
-from pitstop.ingest.pages import BBox, Figure, TextBlock
+from pitstop.ingest.pages import BBox, Figure, Line, TextBlock
 
 REPEATED = 0.1  # a shape in the same place on this share of pages is part of the page design
 MIN_REPEATS = 5
@@ -174,20 +174,22 @@ def _in_a_cell(
         and (box[2] <= cell[0] + EDGE or box[0] >= cell[2] - EDGE)
         and _shared_height(box, cell) >= 0.6 * min(_height(box), _height(cell))
     ]
-    names = [(box, name) for box in row if (name := _text_in(box, blocks))]
+    names = [(box, name) for box in row if (name := _lines_in(box, blocks))]
     if not names:
         return Figure(_around(inks))
     beside, name = min(names, key=lambda named: (named[0][0], _area(named[0])))
-    labels = [
-        line.bbox for block in blocks for line in block.lines if _inside(line.bbox, cell, EDGE)
-    ]
+    labels = [line.bbox for line in _lines_in(cell, blocks)]
     kind = "symbol" if cell[0] < beside[0] else "picture"
-    return Figure(_around([*inks, *labels]), kind=kind, name=name)
+    return Figure(_around([*inks, *labels]), kind=kind, name_lines=name)
 
 
-def _text_in(box: BBox, blocks: Sequence[TextBlock]) -> str:
-    lines = [line.text for block in blocks for line in block.lines if _inside(line.bbox, box, EDGE)]
-    return " ".join(" ".join(lines).split())
+def _lines_in(box: BBox, blocks: Sequence[TextBlock]) -> tuple[Line, ...]:
+    return tuple(
+        line
+        for block in blocks
+        for line in block.lines
+        if line.text.strip() and _inside(line.bbox, box, EDGE)
+    )
 
 
 def _is_plain(items: Sequence[tuple]) -> bool:

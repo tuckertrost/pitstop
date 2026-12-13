@@ -129,7 +129,8 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
     """Compare the questions with the stored manual. Returns the problems found, if any.
 
     Every expected page must be covered by a chunk that has one of the question's `answer_text`
-    phrases, and every phrase must be in a chunk that covers one of its pages.
+    phrases, and every phrase must be in a chunk that covers one of its pages. Expected figures
+    must be on one of the pages too.
     """
     problems = []
     known = {vehicle.vehicle_id for vehicle in store.list_vehicles()}
@@ -150,6 +151,12 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
         missing = [p for p in question.answer_text if not any(contains(t, p) for t in texts)]
         if len(missing) < len(question.answer_text):  # if all are, the pages were reported above
             problems += [f"{question.id}: {p!r} isn't on any of its pages" for p in missing]
+        figures = [f for page in chunks for f in store.figures_on_page(question.vehicle_id, page)]
+        problems += [
+            f"{question.id}: no picture named {words!r} is on its pages"
+            for words in question.expected_figures
+            if not any(contains(figure.name, words) for figure in figures)
+        ]
     return problems
 
 

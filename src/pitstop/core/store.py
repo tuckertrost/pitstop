@@ -1,7 +1,7 @@
 """The Store interface: how the apps read Pitstop's data, wherever it's kept.
 
 Stage 1 has `SqliteStore`; stage 2 adds a Postgres one. The apps only ever see a `Store`, so
-they won't change. Methods for recalls, figures and so on are added by the milestones that
+they won't change. Methods for recalls and so on are added by the milestones that
 need them.
 
 Every search takes a `vehicle_id` and returns chunks of that vehicle only. There is no method
@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
-from pitstop.core.models import Chunk, EmbeddingInfo, ScoredChunk, Vehicle
+from pitstop.core.models import Chunk, EmbeddingInfo, Figure, ScoredChunk, Vehicle
 
 
 class StoreError(Exception):
@@ -36,6 +36,18 @@ class Store(Protocol):
 
     def chunks_on_page(self, vehicle_id: str, page: int) -> list[Chunk]:
         """The chunks that cover a printed page, in reading order. Empty if there are none."""
+        ...
+
+    def figures_for_chunks(self, chunk_ids: Sequence[str]) -> list[Figure]:
+        """The pictures that belong to these chunks, in the manual's order."""
+        ...
+
+    def figures_on_page(self, vehicle_id: str, page: int) -> list[Figure]:
+        """The pictures on a printed page, in the manual's order. Empty if there are none."""
+        ...
+
+    def figure_bytes(self, figure_id: str) -> bytes:
+        """A picture's WebP file. Raises KeyError for an unknown ID."""
         ...
 
     def vector_search(

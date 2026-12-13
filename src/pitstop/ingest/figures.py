@@ -10,10 +10,12 @@ from base64 import b64encode
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from html import escape
+from io import BytesIO
 from itertools import groupby
 from pathlib import Path
 
 import pymupdf
+from PIL import Image
 
 from pitstop.ingest.pages import Figure, Page
 
@@ -39,7 +41,7 @@ class Crop:
 
     page: Page
     figure: Figure
-    pixels: pymupdf.Pixmap
+    image: Image.Image
 
 
 def crop_figures(pages: Sequence[Page], manuals_dir: Path) -> Iterator[Crop]:
@@ -51,10 +53,14 @@ def crop_figures(pages: Sequence[Page], manuals_dir: Path) -> Iterator[Crop]:
                     yield Crop(page, figure, _draw(doc[page.source_index], figure))
 
 
-def _draw(page: pymupdf.Page, figure: Figure) -> pymupdf.Pixmap:
+def _draw(page: pymupdf.Page, figure: Figure) -> Image.Image:
     area = (pymupdf.Rect(figure.bbox) + (-MARGIN, -MARGIN, MARGIN, MARGIN)) & page.rect
     zoom = min(DPI[figure.kind] / 72, MAX_WIDTH / area.width)
-    return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=area, alpha=False)
+    # Pixels are counted from the picture's own corner, not the page's. So a symbol comes out
+    # the same wherever it's printed, and `picture_files.py` can see that it's a repeat.
+    from_corner = pymupdf.Matrix(zoom, 0, 0, zoom, -area.x0 * zoom, -area.y0 * zoom)
+    drawn = page.get_pixmap(matrix=from_corner, clip=area, alpha=False)
+    return Image.frombytes("RGB", (drawn.width, drawn.height), drawn.samples)
 
 
 def figure_report(crops: Sequence[Crop], vehicle_id: str) -> str:
@@ -85,7 +91,9 @@ def _entry(crop: Crop) -> str:
     printed = crop.page.printed_page
     where = f"p. {printed}" if printed else f"PDF page {crop.page.source_index + 1}"
     caption = f"{where}: {crop.figure.name}" if crop.figure.name else where
-    picture = b64encode(crop.pixels.tobytes("jpeg", jpg_quality=70)).decode()
+    file = BytesIO()
+    crop.image.save(file, "JPEG", quality=70)
+    picture = b64encode(file.getvalue()).decode()
     return (
         f'<figure><img src="data:image/jpeg;base64,{picture}" alt="" loading="lazy">'
         f"<figcaption>{escape(caption)}</figcaption></figure>"

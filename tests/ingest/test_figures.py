@@ -1,9 +1,11 @@
 """Cutting pictures out of their pages, and the report that shows them."""
 
 import pymupdf
+from PIL import Image
 
 from pitstop.ingest.figures import MAX_WIDTH, Crop, crop_figures, figure_report
-from pitstop.ingest.pages import Figure, Page
+from pitstop.ingest.pages import Figure, Line, Page, Span
+from pitstop.ingest.picture_files import PictureFolder
 
 RED, BLUE = (255, 0, 0), (0, 0, 255)
 
@@ -33,9 +35,9 @@ def test_each_picture_is_cut_from_its_own_page(tmp_path):
     )
 
     assert [crop.page.source_file for crop in crops] == ["a.pdf", "b.pdf"]
-    assert [crop.pixels.pixel(50, 50) for crop in crops] == [BLUE, RED]
+    assert [crop.image.getpixel((50, 50)) for crop in crops] == [BLUE, RED]
     # A margin of one point each side, at 200 dots an inch.
-    assert abs(crops[0].pixels.width - 73 / 72 * 200) <= 2
+    assert abs(crops[0].image.width - 73 / 72 * 200) <= 2
 
 
 def test_symbols_are_sharper_and_wide_pictures_are_capped(tmp_path):
@@ -46,19 +48,35 @@ def test_symbols_are_sharper_and_wide_pictures_are_capped(tmp_path):
         [page("a.pdf", 0, Figure(small, kind="symbol"), Figure(small), Figure(wide))], tmp_path
     )
 
-    assert symbol.pixels.width > 1.9 * picture.pixels.width
-    assert MAX_WIDTH <= whole.pixels.width <= MAX_WIDTH + 1
+    assert symbol.image.width > 1.9 * picture.image.width
+    assert MAX_WIDTH <= whole.image.width <= MAX_WIDTH + 1
+
+
+def test_a_symbol_comes_out_the_same_wherever_it_is_printed(tmp_path):
+    """Otherwise each of its repeats would be saved as another picture."""
+    places = [(50, 50), (200.3, 161.7), (321.45, 300.21)]
+    doc = pymupdf.open()
+    sheet = doc.new_page(width=596, height=420)
+    for x, y in places:
+        sheet.draw_oval(pymupdf.Rect(x + 3, y + 3, x + 17, y + 11), fill=(0, 0, 0))
+    doc.save(tmp_path / "a.pdf")
+    figures = [Figure((x, y, x + 20, y + 14), kind="symbol") for x, y in places]
+
+    crops = list(crop_figures([page("a.pdf", 0, *figures)], tmp_path))
+
+    folder = PictureFolder(tmp_path, "Honda")
+    assert len({folder.add(crop.image) for crop in crops}) == 1
 
 
 def test_the_report_shows_symbols_first_with_their_names():
-    pixels = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 4, 4), False)
-    pixels.clear_with(90)
-    picture, symbol = Figure((0, 0, 50, 50)), Figure((0, 0, 9, 9), "symbol", "Brake <Red>")
+    image = Image.new("RGB", (4, 4), "gray")
+    name = Line((Span("Brake <Red>", "Sans", 9, False),), (0, 0, 50, 9))
+    picture, symbol = Figure((0, 0, 50, 50)), Figure((0, 0, 9, 9), "symbol", (name,))
 
     report = figure_report(
         [
-            Crop(page("a.pdf", 0), picture, pixels),
-            Crop(page("a.pdf", 6, printed="5"), symbol, pixels),
+            Crop(page("a.pdf", 0), picture, image),
+            Crop(page("a.pdf", 6, printed="5"), symbol, image),
         ],
         "2022-honda-cr-v",
     )

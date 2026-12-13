@@ -64,10 +64,18 @@ To also split it into chunks, the pieces of text that search will find, and list
 uv run pitstop-ingest chunks --vehicles 2022-honda-cr-v
 ```
 
+To look through the pictures in the manual, open the page this writes to
+`data/reports/{vehicle_id}-figures.html`:
+
+```bash
+uv run pitstop-ingest figures --vehicles 2022-honda-cr-v
+```
+
 To build the database, `data/pitstop.db`, run `build`. It does both steps above, then turns
-each chunk into an embedding and stores it. It takes about a minute, and the first run
-downloads the embedding model (about 65 MB) to `data/models`. Running it again replaces that
-vehicle's data:
+each chunk into an embedding and stores it. The manual's drawings and warning-light symbols are
+cut out and saved as small files in `data/figures/`, each linked to the text it belongs to. It
+takes about a minute and a half, and the first run downloads the embedding model (about 65 MB)
+to `data/models`. Running it again replaces that vehicle's data:
 
 ```bash
 uv run pitstop-ingest build --vehicles 2022-honda-cr-v

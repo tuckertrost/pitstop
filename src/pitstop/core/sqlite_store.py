@@ -6,6 +6,9 @@ Each chunk is stored three ways, linked by `chunk_id`:
 - `chunk_vectors`: its embedding, for search by meaning (sqlite-vec);
 - `chunk_fts`: its words, for search by keyword (SQLite's FTS5).
 
+`figures` has each different picture once, and `figure_occurrences` every place one is printed.
+The pictures themselves are WebP files in a `figures` folder beside the database.
+
 `SqliteStore.build` opens the file for ingestion, creating it if needed. `SqliteStore.open` is
 for the apps: read-only, so they can't change the data.
 """
@@ -19,12 +22,15 @@ from pathlib import Path
 
 import sqlite_vec
 
-from pitstop.core.models import Chunk, Document, EmbeddingInfo, ScoredChunk, Vehicle
+from pitstop.core.models import Chunk, Document, EmbeddingInfo, Figure, ScoredChunk, Vehicle
 from pitstop.core.store import StoreError
+
+# Raise this when the tables change, so a file with the old ones is refused with a clear message.
+SCHEMA_VERSION = "2"
 
 # The vector table's size is set by the embedding model, hence the {dims}.
 SCHEMA = """
-CREATE TABLE build_info (           -- what made the embeddings; one row per EmbeddingInfo field
+CREATE TABLE build_info (           -- SCHEMA_VERSION, and one row per EmbeddingInfo field
   key          TEXT PRIMARY KEY,
   value        TEXT NOT NULL
 );
@@ -61,6 +67,23 @@ CREATE TABLE chunks (
   token_count  INTEGER NOT NULL
 );
 
+CREATE TABLE figures (              -- a picture, stored once and shared across vehicles
+  figure_id    TEXT PRIMARY KEY,    -- "honda/3f9a1c04d2e7", for figures/honda/3f9a1c04d2e7.webp
+  width        INTEGER NOT NULL,
+  height       INTEGER NOT NULL
+);
+
+CREATE TABLE figure_occurrences (   -- each place a picture is printed, in the manual's order
+  figure_id    TEXT NOT NULL REFERENCES figures,
+  vehicle_id   TEXT NOT NULL REFERENCES vehicles,
+  chunk_id     TEXT REFERENCES chunks,
+  kind         TEXT NOT NULL,
+  name         TEXT NOT NULL,
+  page         INTEGER,
+  source_file  TEXT NOT NULL,
+  source_page  INTEGER NOT NULL
+);
+
 CREATE VIRTUAL TABLE chunk_vectors USING vec0(
   chunk_id     TEXT PRIMARY KEY,
   vehicle_id   TEXT PARTITION KEY,  -- search only inside one vehicle
@@ -79,14 +102,18 @@ CHUNK_COLUMNS = (
 )
 # The same, for queries that join `chunks` (as c) with a search table.
 JOINED_COLUMNS = ", ".join(f"c.{name}" for name in CHUNK_COLUMNS.split(", "))
+OCCURRENCE_COLUMNS = "figure_id, vehicle_id, chunk_id, kind, name, page, source_file, source_page"
 
 
 class SqliteStore:
     """A `Store` in one SQLite file. Use it in a `with` block, or call `close`."""
 
-    def __init__(self, connection: sqlite3.Connection, embedding_info: EmbeddingInfo) -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, embedding_info: EmbeddingInfo, figures_dir: Path
+    ) -> None:
         self._db = connection
         self._embedding_info = embedding_info
+        self.figures_dir = figures_dir
 
     @classmethod
     def open(cls, path: Path) -> SqliteStore:
@@ -95,7 +122,7 @@ class SqliteStore:
             raise StoreError(f"{path} not found. Build it with `pitstop-ingest build`.")
         db = _connect(f"{path.resolve().as_uri()}?mode=ro")
         try:
-            return cls(db, _read_info(db, path))
+            return cls(db, _read_info(db, path), path.parent / "figures")
         except BaseException:
             db.close()
             raise
@@ -118,7 +145,7 @@ class SqliteStore:
                     f"{path} holds embeddings from {existing.describe()}, not "
                     f"{embedding_info.describe()}. Delete it and build every vehicle again."
                 )
-            return cls(db, embedding_info)
+            return cls(db, embedding_info, path.parent / "figures")
         except BaseException:
             db.close()
             raise
@@ -170,6 +197,43 @@ class SqliteStore:
         )
         return [Chunk(*row) for row in rows]
 
+    def figures_for_chunks(self, chunk_ids: Sequence[str]) -> list[Figure]:
+        return self._figures(f"o.chunk_id IN ({', '.join('?' * len(chunk_ids))})", chunk_ids)
+
+    def figures_on_page(self, vehicle_id: str, page: int) -> list[Figure]:
+        return self._figures("o.vehicle_id = ? AND o.page = ?", (vehicle_id, page))
+
+    def _figures(self, where: str, values: Sequence[object]) -> list[Figure]:
+        columns = ", ".join(f"o.{name}" for name in OCCURRENCE_COLUMNS.split(", "))
+        rows = self._db.execute(
+            f"""
+            SELECT {columns}, f.width, f.height
+            FROM figure_occurrences o JOIN figures f ON f.figure_id = o.figure_id
+            WHERE {where}
+            ORDER BY o.rowid
+            """,
+            tuple(values),
+        )
+        return [Figure(*row) for row in rows]
+
+    def figure_bytes(self, figure_id: str) -> bytes:
+        # Only IDs in the database are read, so a made-up one can't reach other files.
+        if figure_id not in self.figure_ids():
+            raise KeyError(figure_id)
+        path = self.figures_dir / f"{figure_id}.webp"
+        try:
+            return path.read_bytes()
+        except FileNotFoundError:
+            raise StoreError(f"{path} is missing. Run `pitstop-ingest build` again.") from None
+
+    def figure_ids(self, *, except_vehicle: str | None = None) -> set[str]:
+        """The IDs of all stored pictures, or of those that the other vehicles use."""
+        rows = self._db.execute(
+            "SELECT DISTINCT figure_id FROM figure_occurrences WHERE vehicle_id IS NOT ?",
+            (except_vehicle,),
+        )
+        return {figure_id for (figure_id,) in rows}
+
     def vector_search(
         self, vehicle_id: str, embedding: Sequence[float], k: int
     ) -> list[ScoredChunk]:
@@ -214,6 +278,7 @@ class SqliteStore:
         documents: Sequence[Document],
         chunks: Sequence[Chunk],
         embeddings: Sequence[Sequence[float]],
+        figures: Sequence[Figure] = (),
     ) -> None:
         """Store a vehicle, replacing everything stored for it before.
 
@@ -221,14 +286,25 @@ class SqliteStore:
         `embeddings[i]` belongs to `chunks[i]`.
         """
         vehicle_id = vehicle.vehicle_id
-        if any(item.vehicle_id != vehicle_id for item in (*documents, *chunks)):
-            raise ValueError(f"every document and chunk must belong to {vehicle_id}")
+        if any(item.vehicle_id != vehicle_id for item in (*documents, *chunks, *figures)):
+            raise ValueError(f"every document, chunk and figure must belong to {vehicle_id}")
         if len(chunks) != len(embeddings):
             raise ValueError(f"{len(chunks)} chunks but {len(embeddings)} embeddings")
 
         with self._db as db:
-            for table in ("chunk_fts", "chunk_vectors", "chunks", "documents", "vehicles"):
+            for table in (
+                "figure_occurrences",
+                "chunk_fts",
+                "chunk_vectors",
+                "chunks",
+                "documents",
+                "vehicles",
+            ):
                 db.execute(f"DELETE FROM {table} WHERE vehicle_id = ?", (vehicle_id,))
+            db.execute(
+                "DELETE FROM figures WHERE figure_id NOT IN "
+                "(SELECT figure_id FROM figure_occurrences)"
+            )
             db.execute(
                 "INSERT INTO vehicles VALUES (?, ?, ?, ?, ?)",
                 (
@@ -285,6 +361,27 @@ class SqliteStore:
                 "VALUES (?, ?, ?, ?)",
                 [(c.chunk_id, vehicle_id, c.heading_path, c.text) for c in chunks],
             )
+            db.executemany(
+                "INSERT OR IGNORE INTO figures VALUES (?, ?, ?)",
+                [(f.figure_id, f.width, f.height) for f in figures],
+            )
+            db.executemany(
+                f"INSERT INTO figure_occurrences ({OCCURRENCE_COLUMNS}) "
+                f"VALUES ({', '.join('?' * 8)})",
+                [
+                    (
+                        f.figure_id,
+                        f.vehicle_id,
+                        f.chunk_id,
+                        f.kind,
+                        f.name,
+                        f.page,
+                        f.source_file,
+                        f.source_page,
+                    )
+                    for f in figures
+                ],
+            )
 
 
 def fts_query(text: str) -> str:
@@ -315,6 +412,7 @@ def _create_tables(db: sqlite3.Connection, info: EmbeddingInfo) -> None:
         db.executemany(
             "INSERT INTO build_info VALUES (?, ?)",
             [
+                ("schema", SCHEMA_VERSION),
                 ("embed_model", info.model),
                 ("embed_dims", str(info.dims)),
                 ("embed_runtime", info.runtime),
@@ -325,11 +423,17 @@ def _create_tables(db: sqlite3.Connection, info: EmbeddingInfo) -> None:
 def _read_info(db: sqlite3.Connection, path: Path) -> EmbeddingInfo:
     try:
         info = dict(db.execute("SELECT key, value FROM build_info").fetchall())
-        return EmbeddingInfo(info["embed_model"], int(info["embed_dims"]), info["embed_runtime"])
+        found = EmbeddingInfo(info["embed_model"], int(info["embed_dims"]), info["embed_runtime"])
     except (sqlite3.DatabaseError, KeyError) as exc:
         raise StoreError(
             f"{path} isn't a finished Pitstop database ({exc}). Delete it and build it again."
         ) from exc
+    if info.get("schema") != SCHEMA_VERSION:
+        raise StoreError(
+            f"{path} was made by another version of Pitstop. Delete it and build every "
+            "vehicle again."
+        )
+    return found
 
 
 def _vehicle(row: tuple) -> Vehicle:

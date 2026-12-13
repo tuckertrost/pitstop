@@ -684,6 +684,8 @@ dev = [
     { name = "ruff" },
 ]
 ingest = [
+    { name = "numpy" },
+    { name = "pillow" },
     { name = "pymupdf" },
     { name = "tokenizers" },
 ]
@@ -702,6 +704,8 @@ dev = [
     { name = "ruff", specifier = ">=0.17.6" },
 ]
 ingest = [
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pymupdf", specifier = ">=2.2" },
     { name = "tokenizers", specifier = ">=0.23.3" },
 ]

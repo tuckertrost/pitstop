@@ -56,6 +56,31 @@ class Chunk:
 
 
 @dataclass(frozen=True)
+class Figure:
+    """A picture at one place in a manual, such as a warning light beside its explanation.
+
+    The same picture can be in several places, with a different name in each: the lane-keeping
+    light means one thing in amber and another in green. Its `figure_id` is then the same.
+    """
+
+    figure_id: str  # "honda/3f9a1c04d2e7"
+    vehicle_id: str
+    chunk_id: str | None  # the text it belongs to; None if its page has none
+    kind: str  # "symbol" (the sign a table row is about) or "picture"
+    name: str  # what its table row is called, such as "Low Fuel Indicator"; "" outside tables
+    page: int | None  # the page number owners see; None if none is printed
+    source_file: str  # its PDF, and that PDF's page, counted from 1
+    source_page: int
+    width: int  # pixels
+    height: int
+
+    @property
+    def storage_key(self) -> str:
+        """Its file inside the `figures` folder."""
+        return f"{self.figure_id}.webp"
+
+
+@dataclass(frozen=True)
 class ScoredChunk:
     """A search result. Higher scores are better; scores of different searches don't compare."""
 

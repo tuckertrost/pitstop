@@ -48,4 +48,4 @@ def test_a_manual_with_no_text_is_refused(tmp_path):
     cleaning = clean_manual(Manual((), ()))
 
     with store, pytest.raises(ManualLoadError, match="nothing was stored"):
-        store_manual(vehicle, cleaning, [], store, embedder)
+        store_manual(vehicle, cleaning, [], [], store, embedder)

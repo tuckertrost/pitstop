@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 from fakes import FakeEmbedder
 
-from pitstop.core.models import Chunk, Document, EmbeddingInfo, Vehicle
+from pitstop.core.models import Chunk, Document, EmbeddingInfo, Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore, fts_query
 from pitstop.core.store import StoreError
 
@@ -34,10 +34,28 @@ def chunk(number: int, text: str, vehicle_id: str = CRV, **changes) -> Chunk:
     return Chunk(**(values | changes))
 
 
-def add(store: SqliteStore, *chunks: Chunk, vehicle_id: str = CRV) -> None:
+def figure(code: str, chunk: int | None = 1, vehicle_id: str = CRV, **changes) -> Figure:
+    values = dict(
+        figure_id=f"honda/{code}",
+        vehicle_id=vehicle_id,
+        chunk_id=chunk and f"{vehicle_id}/owners-manual/{chunk:04}",
+        kind="symbol",
+        name="Low Fuel Indicator",
+        page=89,
+        source_file="m.pdf",
+        source_page=91,
+        width=120,
+        height=80,
+    )
+    return Figure(**(values | changes))
+
+
+def add(
+    store: SqliteStore, *chunks: Chunk, vehicle_id: str = CRV, figures: list[Figure] | None = None
+) -> None:
     document = Document(f"{vehicle_id}/owners-manual", vehicle_id, "owners_manual")
     embeddings = EMBEDDER.embed([c.text for c in chunks])
-    store.replace_vehicle(vehicle(vehicle_id), [document], chunks, embeddings)
+    store.replace_vehicle(vehicle(vehicle_id), [document], chunks, embeddings, figures or [])
 
 
 def ids(results) -> list[str]:
@@ -136,6 +154,64 @@ def test_mismatched_input_is_refused(store):
         store.replace_vehicle(vehicle(), [], [chunk(1, "Text.", RAV4)], [[0.0] * 4])
 
 
+# --- pictures -------------------------------------------------------------------------------
+
+
+def test_pictures_come_back_with_their_chunk_or_page(store):
+    amber = figure("a1", 1, name="LKAS Indicator (Amber)", page=99)
+    green = figure("a1", 2, name="LKAS Indicator (Green)", page=100)  # the same picture
+    cover = figure("b2", None, kind="picture", name="", page=None)
+    add(store, chunk(1, "Amber."), chunk(2, "Green."), figures=[amber, green, cover])
+    one, two = amber.chunk_id, green.chunk_id
+
+    assert store.figures_for_chunks([two, one]) == [amber, green]
+    assert store.figures_for_chunks([two]) == [green]
+    assert store.figures_for_chunks([]) == []
+    assert store.figures_on_page(CRV, 100) == [green]
+    assert store.figures_on_page(RAV4, 100) == []
+    assert store.figure_ids() == {"honda/a1", "honda/b2"}
+
+
+def test_a_picture_is_kept_while_any_vehicle_uses_it(store):
+    civic = "2022-honda-civic"
+    add(store, chunk(1, "Text."), figures=[figure("shared"), figure("own")])
+    add(
+        store,
+        chunk(1, "Text.", civic),
+        vehicle_id=civic,
+        figures=[figure("shared", vehicle_id=civic)],
+    )
+    assert store.figure_ids(except_vehicle=CRV) == {"honda/shared"}
+
+    add(store, chunk(1, "Text."))
+
+    assert store.figures_on_page(CRV, 89) == []
+    assert [f.vehicle_id for f in store.figures_on_page(civic, 89)] == [civic]
+    left = store._db.execute("SELECT figure_id FROM figures").fetchall()
+    assert left == [("honda/shared",)]
+
+
+def test_only_stored_pictures_can_be_read(path, store):
+    add(store, chunk(1, "Text."), figures=[figure("a1"), figure("lost")])
+    folder = path.parent / "figures" / "honda"
+    folder.mkdir(parents=True)
+    (folder / "a1.webp").write_bytes(b"picture")
+    (path.parent / "secret.webp").write_bytes(b"secret")
+
+    assert store.figure_bytes("honda/a1") == b"picture"
+    with pytest.raises(KeyError):
+        store.figure_bytes("../secret")
+    with pytest.raises(StoreError, match="lost.webp is missing. Run `pitstop-ingest build`"):
+        store.figure_bytes("honda/lost")
+
+
+def test_a_picture_of_an_unknown_chunk_or_vehicle_is_refused(store):
+    with pytest.raises(sqlite3.IntegrityError):
+        add(store, chunk(1, "Text."), figures=[figure("a1", 7)])
+    with pytest.raises(ValueError, match="must belong to 2022-honda-cr-v"):
+        add(store, chunk(1, "Text."), figures=[figure("a1", vehicle_id=RAV4)])
+
+
 # --- searching ------------------------------------------------------------------------------
 
 
@@ -227,6 +303,16 @@ def test_a_file_that_isnt_a_pitstop_database_is_refused(tmp_path):
 
     with pytest.raises(StoreError, match="isn't a finished Pitstop database"):
         SqliteStore.open(other)
+
+
+def test_a_database_with_other_tables_is_refused(path, store):
+    """One made before pictures were stored has no version."""
+    store._db.execute("DELETE FROM build_info WHERE key = 'schema'")
+    store._db.commit()
+
+    for opening in (lambda: SqliteStore.open(path), lambda: SqliteStore.build(path, EMBEDDER.info)):
+        with pytest.raises(StoreError, match="another version of Pitstop. Delete it and build"):
+            opening()
 
 
 def test_embeddings_from_two_models_are_never_mixed(path, store):

@@ -91,7 +91,12 @@ class Figure:
 
     bbox: BBox
     kind: str = "picture"  # or "symbol": the sign a table row is about, such as a warning light
-    name: str = ""  # the first text in its table row, e.g. "Low Fuel Indicator"
+    name_lines: tuple[Line, ...] = ()  # the first text in its table row
+
+    @property
+    def name(self) -> str:
+        """What its table row is called, such as "Low Fuel Indicator". Empty outside tables."""
+        return " ".join(" ".join(line.text for line in self.name_lines).split())
 
 
 @dataclass(frozen=True)

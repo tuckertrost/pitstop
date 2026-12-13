@@ -148,6 +148,31 @@ def test_build_stores_the_manual_and_can_be_run_again(settings):
     assert embedder.texts[0].startswith(result.chunk.heading_path)
 
 
+def test_build_stores_the_pictures_and_drops_old_ones(settings):
+    manual = settings.data_dir / "manuals" / "honda-2022-cr-v" / "owners-manual.pdf"
+    text = Text(37, 60, "Check the tire pressure.")
+    picture = Image((60, 90, 160, 165))
+    build_pdf(manual, [manual_page(1, text, picture), manual_page(2, text, picture)])
+    left_over = settings.data_dir / "figures" / "honda" / "000000000000.webp"
+    left_over.parent.mkdir(parents=True)
+    left_over.write_bytes(b"old")
+
+    out = io.StringIO()
+
+    assert build(settings, FakeEmbedder(), out) == 0
+
+    assert "with 2 pictures in 1 files" in out.getvalue()
+    with SqliteStore.open(settings.db_path) as store:
+        [first] = store.figures_on_page("2022-honda-cr-v", 1)
+        [second] = store.figures_on_page("2022-honda-cr-v", 2)
+        assert first.figure_id == second.figure_id
+        assert store.figure_bytes(first.figure_id).startswith(b"RIFF")
+        assert "Check the tire pressure." in store.get_chunk(first.chunk_id).text
+        assert store.figures_for_chunks([first.chunk_id])[0] == first
+    assert (first.source_page, second.source_page) == (1, 2)
+    assert [path.stem for path in left_over.parent.iterdir()] == [first.figure_id.split("/")[1]]
+
+
 def test_build_with_another_model_fails_before_the_slow_work(settings, capsys):
     build(settings, FakeEmbedder())
     other = FakeEmbedder(model="other-model")

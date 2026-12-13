@@ -219,6 +219,10 @@ def test_questions_that_match_the_manual_have_no_problems(store):
             {"expected_pages": (640, 10)},
             "page 10 has no searchable text",
         ),
+        (
+            {"expected_figures": ("Horn Indicator",)},
+            "no picture named 'Horn Indicator' is on its pages",
+        ),
     ],
 )
 def test_problems_name_the_question_and_what_is_wrong(store, changes, problem):
@@ -297,6 +301,24 @@ def test_practice_questions_have_their_own_right_passages():
         for g in gold
         if mostly_shared(right[p.id], right[g.id])
     ] == []
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not REAL_DB.exists(), reason="run `pitstop-ingest build` first")
+def test_stored_pictures_have_files_and_symbols_have_their_row():
+    with SqliteStore.open(REAL_DB) as store:
+        for figure_id in store.figure_ids():
+            assert store.figure_bytes(figure_id)[8:12] == b"WEBP"
+        symbols = [
+            figure
+            for page in range(84, 118)
+            for figure in store.figures_on_page(CRV, page)
+            if figure.kind == "symbol"
+        ]
+        assert len(symbols) == 109
+        for symbol in symbols:
+            row = " ".join(re.findall(r"\w+", symbol.name)[:8])
+            assert row in " ".join(re.findall(r"\w+", store.get_chunk(symbol.chunk_id).text))
 
 
 @pytest.mark.integration

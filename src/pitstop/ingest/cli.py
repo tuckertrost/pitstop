@@ -12,10 +12,11 @@ report to `{DATA_DIR}/reports/{vehicle_id}-cleaning.md`.
 `chunks` does the same, then splits the manual into chunks and lists them all in
 `{DATA_DIR}/reports/{vehicle_id}-chunks.md`, to read before they're embedded.
 `figures` finds the manual's pictures and shows them all in
-`{DATA_DIR}/reports/{vehicle_id}-figures.html`, to look through. Nothing is stored yet.
+`{DATA_DIR}/reports/{vehicle_id}-figures.html`, to look through. Nothing is stored.
 `build` cleans and splits the manual, then embeds the chunks and stores them in
-`{DATA_DIR}/pitstop.db`, replacing what was there for that vehicle. The embedding model is
-downloaded to `{DATA_DIR}/models` the first time.
+`{DATA_DIR}/pitstop.db`, replacing what was there for that vehicle. Its pictures go in the
+`figures` folder beside it. The embedding model is downloaded to `{DATA_DIR}/models` the first
+time.
 
 Ingestion needs PyMuPDF, which is in the `ingest` dependency group (installed by a plain
 `uv sync`); the apps never install it.
@@ -159,8 +160,13 @@ def _ingest(
             out.write(f"{vehicle.vehicle_id}: {len(found)} chunks. Report: {path}\n")
             if store is None or embedder is None:
                 continue
-            store_manual(vehicle, result, found, store, embedder)
-            out.write(f"{vehicle.vehicle_id}: embedded and stored in {settings.db_path}\n")
+            crops = crop_figures(result.pages, settings.data_dir / "manuals")
+            figures = store_manual(vehicle, result, found, crops, store, embedder)
+            files = len({figure.figure_id for figure in figures})
+            out.write(
+                f"{vehicle.vehicle_id}: embedded and stored in {settings.db_path}, "
+                f"with {len(figures)} pictures in {files} files\n"
+            )
     return 0
 
 

@@ -1,5 +1,7 @@
+from dataclasses import replace
+
 from pitstop.ingest.normalize import clean_manual, find_gutter, find_icon_fonts
-from pitstop.ingest.pages import Bookmark, Line, Manual, Page, Span, TextBlock
+from pitstop.ingest.pages import Bookmark, Figure, Line, Manual, Page, Span, TextBlock
 
 WIDTH, HEIGHT = 596, 420
 BODY = "The tire pressure should be checked once a month when the tires are cold."
@@ -216,6 +218,19 @@ def test_unknown_symbol_fonts_are_reported_and_their_text_kept():
 
     assert result.unknown_symbols == (("Icons", "1 2 P", 9),)
     assert "IndicatorPcomes on" in result.pages[0].text  # nothing is dropped on a guess
+
+
+def test_symbols_in_a_picture_name_become_text():
+    name = Line((span("Shift to "), span("(P", font="TextItems")), (60, 60, 200, 69))
+    icons = Line((span("8", font="Icons"),), (60, 72, 200, 81))
+    sheet = replace(
+        page(1, block(BODY)), figures=(Figure((9, 60, 50, 90), "symbol", (name, icons)),)
+    )
+
+    result = clean_manual(manual(sheet))
+
+    assert result.pages[0].figures[0].name == "Shift to P 8"
+    assert result.unknown_symbols == ()  # it's counted where it stands in the text
 
 
 def test_known_symbols_become_text():
