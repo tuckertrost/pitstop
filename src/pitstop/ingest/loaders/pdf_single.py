@@ -12,6 +12,7 @@ from pathlib import Path
 import pymupdf
 
 from pitstop.ingest.loaders import ManualLoadError
+from pitstop.ingest.loaders.pdf_figures import find_figures, read_shapes, without_repeats
 from pitstop.ingest.loaders.pdf_tables import find_table_areas
 from pitstop.ingest.page_numbers import assign_printed_pages, number_candidates
 from pitstop.ingest.pages import BBox, Bookmark, ImageBlock, Line, Manual, Page, Span, TextBlock
@@ -33,24 +34,34 @@ def load(manual: ManualConfig, manuals_dir: Path) -> Manual:
     [name] = manual.files
     path = manuals_dir / name
     return Manual(
-        pages=tuple(read_pdf(path, source_file=name, tables=True)),
+        pages=tuple(read_pdf(path, source_file=name, layout=True)),
         bookmarks=tuple(read_bookmarks(path)),
     )
 
 
 def read_pdf(
-    path: Path, *, source_file: str, first_position: int = 1, tables: bool = False
+    path: Path, *, source_file: str, first_position: int = 1, layout: bool = False
 ) -> list[Page]:
     """Read one PDF into pages numbered from `first_position`.
 
-    `tables` also finds where the tables are, which is slow (about 30 seconds for 670 pages).
+    `layout` also finds where the tables and pictures are, which is slow (about 40 seconds for
+    670 pages).
     """
     with _open_pdf(path) as doc:
         raw = [_read_page(page) for page in doc]
         areas = [
-            find_table_areas(page, blocks) if tables else ()
+            find_table_areas(page, blocks) if layout else ()
             for page, (_, _, blocks, _) in zip(doc, raw, strict=True)
         ]
+        shapes = without_repeats([read_shapes(page) for page in doc]) if layout else []
+    figures = (
+        [
+            find_figures(drawn, blocks, tables, (width, height))
+            for drawn, tables, (width, height, blocks, _) in zip(shapes, areas, raw, strict=True)
+        ]
+        if layout
+        else [()] * len(raw)
+    )
 
     printed = assign_printed_pages(
         [number_candidates(blocks, height) for _, height, blocks, _ in raw]
@@ -66,6 +77,7 @@ def read_pdf(
             text_blocks=blocks,
             image_blocks=images,
             table_areas=areas[index],
+            figures=figures[index],
         )
         for index, (width, height, blocks, images) in enumerate(raw)
     ]

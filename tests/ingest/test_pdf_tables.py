@@ -18,7 +18,7 @@ def areas(tmp_path):
         draw(page)
         doc.save(tmp_path / "t.pdf")
         doc.close()
-        [read] = read_pdf(tmp_path / "t.pdf", source_file="t.pdf", tables=True)
+        [read] = read_pdf(tmp_path / "t.pdf", source_file="t.pdf", layout=True)
         return [tuple(round(n) for n in area) for area in read.table_areas]
 
     return find

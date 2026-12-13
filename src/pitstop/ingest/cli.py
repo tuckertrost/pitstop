@@ -3,6 +3,7 @@
     uv run pitstop-ingest inspect data/manuals/honda-2022-cr-v/owners-manual.pdf
     uv run pitstop-ingest clean --vehicles 2022-honda-cr-v
     uv run pitstop-ingest chunks --vehicles 2022-honda-cr-v
+    uv run pitstop-ingest figures --vehicles 2022-honda-cr-v
     uv run pitstop-ingest build --vehicles 2022-honda-cr-v
 
 `inspect` prints a short report on a manual PDF before it's added to vehicles.yaml.
@@ -10,9 +11,11 @@
 report to `{DATA_DIR}/reports/{vehicle_id}-cleaning.md`.
 `chunks` does the same, then splits the manual into chunks and lists them all in
 `{DATA_DIR}/reports/{vehicle_id}-chunks.md`, to read before they're embedded.
-`build` does all of that, then embeds the chunks and stores them in `{DATA_DIR}/pitstop.db`,
-replacing what was there for that vehicle. The embedding model is downloaded to
-`{DATA_DIR}/models` the first time.
+`figures` finds the manual's pictures and shows them all in
+`{DATA_DIR}/reports/{vehicle_id}-figures.html`, to look through. Nothing is stored yet.
+`build` cleans and splits the manual, then embeds the chunks and stores them in
+`{DATA_DIR}/pitstop.db`, replacing what was there for that vehicle. The embedding model is
+downloaded to `{DATA_DIR}/models` the first time.
 
 Ingestion needs PyMuPDF, which is in the `ingest` dependency group (installed by a plain
 `uv sync`); the apps never install it.
@@ -53,8 +56,9 @@ def main(
     inspect.add_argument("path", type=Path, help="the manual's PDF file")
     clean = commands.add_parser("clean", help="clean manuals and write the cleaning reports")
     chunks = commands.add_parser("chunks", help="also split manuals into chunks and list them")
+    figures = commands.add_parser("figures", help="find the manuals' pictures and show them")
     build = commands.add_parser("build", help="also embed the chunks and store them in pitstop.db")
-    for command in (clean, chunks, build):
+    for command in (clean, chunks, figures, build):
         command.add_argument(
             "--vehicles", default="all", help="'all' (default) or comma-separated vehicle IDs"
         )
@@ -97,6 +101,7 @@ def _ingest(
     from pitstop.ingest.chunk_report import chunk_report
     from pitstop.ingest.chunking import bge_token_counter, chunk_sections
     from pitstop.ingest.cleaning_report import cleaning_report
+    from pitstop.ingest.figures import crop_figures, figure_report
     from pitstop.ingest.loaders import load_manual
     from pitstop.ingest.normalize import clean_manual
     from pitstop.ingest.structure import build_sections
@@ -118,7 +123,9 @@ def _ingest(
 
     reports_dir = settings.data_dir / "reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
-    count_tokens = (make_counter or bge_token_counter)() if args.command != "clean" else None
+    count_tokens = (
+        (make_counter or bge_token_counter)() if args.command in ("chunks", "build") else None
+    )
     store: SqliteStore | None = None
     if args.command == "build":
         embedder = embedder or FastEmbedder(settings.embed_model, settings.data_dir / "models")
@@ -135,6 +142,15 @@ def _ingest(
                 f"{vehicle.vehicle_id}: {result.total_pages} pages, {len(result.pages)} kept, "
                 f"{len(result.skipped)} skipped. Report: {path}\n"
             )
+            if args.command == "figures":
+                crops = list(crop_figures(result.pages, settings.data_dir / "manuals"))
+                path = reports_dir / f"{vehicle.vehicle_id}-figures.html"
+                path.write_text(figure_report(crops, vehicle.vehicle_id), encoding="utf-8")
+                symbols = sum(crop.figure.kind == "symbol" for crop in crops)
+                out.write(
+                    f"{vehicle.vehicle_id}: {symbols} symbols and {len(crops) - symbols} "
+                    f"pictures. Open {path}\n"
+                )
             if count_tokens is None:
                 continue
             found = chunk_sections(build_sections(result.pages, manual.bookmarks), count_tokens)

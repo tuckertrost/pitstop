@@ -3,7 +3,7 @@ from textwrap import dedent
 
 import pytest
 from fakes import FakeEmbedder
-from pdf_builder import Text, build_pdf, manual_page
+from pdf_builder import Image, Text, build_pdf, manual_page
 
 from pitstop.config import Settings
 from pitstop.core.sqlite_store import SqliteStore
@@ -104,6 +104,20 @@ def test_chunks_writes_both_reports(settings):
     assert "2022-honda-cr-v: 1 chunks." in out.getvalue()
     assert "Check the tire pressure once a month" in report.read_text()
     assert (settings.data_dir / "reports" / "2022-honda-cr-v-cleaning.md").exists()
+
+
+def test_figures_writes_the_picture_report(settings):
+    build_pdf(
+        settings.data_dir / "manuals" / "honda-2022-cr-v" / "owners-manual.pdf",
+        [manual_page(n, Text(37, 60, f"Page {n}"), Image((60, 90, 160, 165))) for n in (1, 2, 3)],
+    )
+    out = io.StringIO()
+
+    assert main(["figures"], settings=settings, out=out) == 0
+
+    report = settings.data_dir / "reports" / "2022-honda-cr-v-figures.html"
+    assert "2022-honda-cr-v: 0 symbols and 2 pictures." in out.getvalue()  # page 3 is skipped
+    assert "p. 2<" in report.read_text()
 
 
 def build(settings, embedder, out=None) -> int:

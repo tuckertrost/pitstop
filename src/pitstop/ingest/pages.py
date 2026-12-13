@@ -77,12 +77,21 @@ class TextBlock:
 
 @dataclass(frozen=True)
 class ImageBlock:
-    """An embedded image. Vector drawings aren't listed; M4 finds those."""
+    """An embedded image. A whole picture, often made of several, is a `Figure`."""
 
     bbox: BBox
     width: int  # pixels of the stored image
     height: int
     xref: int  # the image's ID inside its PDF (0 if it has none)
+
+
+@dataclass(frozen=True)
+class Figure:
+    """Where a picture is on the page: a drawing, a screenshot or a warning-light symbol."""
+
+    bbox: BBox
+    kind: str = "picture"  # or "symbol": the sign a table row is about, such as a warning light
+    name: str = ""  # the first text in its table row, e.g. "Low Fuel Indicator"
 
 
 @dataclass(frozen=True)
@@ -99,6 +108,7 @@ class Page:
     image_blocks: tuple[ImageBlock, ...]
     # Where the page's tables are. Their text stays in `text_blocks`.
     table_areas: tuple[BBox, ...] = ()
+    figures: tuple[Figure, ...] = ()
     # Running headers, footers and side tabs that cleaning took out of `text_blocks`. Kept
     # because a breadcrumb header can name the page's section.
     margin_lines: tuple[Line, ...] = ()
