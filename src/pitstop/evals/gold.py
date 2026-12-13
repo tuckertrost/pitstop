@@ -91,15 +91,14 @@ class GoldQuestion:
         )
 
     def expects_figure(self, figure: Figure) -> bool:
-        """True if this is the light or message the question is about, on an expected page.
+        """True if this is the light or message the question is about.
 
         Only symbols count. A light's row also has the messages that can come with it, and those
-        have the light's name too.
+        have the light's name too. It can be on any page: where a light's row runs on to the next
+        page, the light is printed there again.
         """
-        return (
-            figure.kind == "symbol"
-            and figure.page in self.expected_pages
-            and any(contains(figure.name, words) for words in self.expected_figures)
+        return figure.kind == "symbol" and any(
+            contains(figure.name, words) for words in self.expected_figures
         )
 
 

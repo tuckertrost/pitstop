@@ -109,7 +109,10 @@ def test_real_questions_find_their_page(question, page):
 @pytest.mark.skipif(not REAL.db_path.exists(), reason="run `pitstop-ingest build` first")
 @pytest.mark.parametrize(
     "question",
-    ["what is the tire pressure light", "a light like a horseshoe with an exclamation point"],
+    [
+        "There's an orange light shaped like a horseshoe with an exclamation point. What is it?",
+        "what is the tire pressure light",
+    ],
 )
 def test_asking_about_the_tire_pressure_light_returns_its_picture(question):
     out = io.StringIO()

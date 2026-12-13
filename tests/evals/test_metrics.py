@@ -24,7 +24,7 @@ def test_first_hit_when_nothing_is_right():
     assert first_hit(HORN, []) == Hit(page=None, passage=None)
 
 
-def test_first_figure_is_the_right_symbol_on_the_right_page():
+def test_first_figure_is_the_right_symbol_wherever_it_is_printed():
     question = replace(HORN, expected_figures=("Horn Indicator",))
     results = [
         replace(r, chunk=replace(r.chunk, chunk_id=c))
@@ -37,9 +37,8 @@ def test_first_figure_is_the_right_symbol_on_the_right_page():
     wrong = [
         figure("a", name="Fog Light Indicator"),
         figure("b", kind="picture"),  # a message that can come with the light
-        figure("c", page=12),
     ]
-    assert first_figure(question, results, [*wrong, figure("e"), figure("d")]) == 4
+    assert first_figure(question, results, [*wrong, figure("e"), figure("d", page=12)]) == 4
     assert first_figure(question, results, wrong) is None
 
 

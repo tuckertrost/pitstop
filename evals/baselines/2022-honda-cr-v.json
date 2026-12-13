@@ -1,20 +1,21 @@
 {
   "vehicle_id": "2022-honda-cr-v",
   "details": {
-    "Run": "2026-12-11 23:56:55",
+    "Run": "2026-12-12 23:41:05",
+    "Question set": "gold",
     "Vehicles": "2022-honda-cr-v",
     "Embedding model": "BAAI/bge-small-en-v1.5 (384 dimensions, fastembed)",
     "Results checked per question": "20",
-    "Database": "c941ff0f20c5",
-    "Questions": "26c1825eda9f",
-    "Code": "acb10e640f4e",
-    "Commit": "87741b0"
+    "Database": "f741c90a4cd6",
+    "Questions": "e3c5b48876eb",
+    "Code": "9511c4d75681",
+    "Commit": "f69d331 with uncommitted changes"
   },
   "questions": {
     "crv-001": {
       "fingerprint": "5ec70b824d52",
-      "page_rank": 5,
-      "passage_rank": 5
+      "page_rank": 6,
+      "passage_rank": 6
     },
     "crv-002": {
       "fingerprint": "f3955817be70",
@@ -38,8 +39,8 @@
     },
     "crv-006": {
       "fingerprint": "146a3a2a1a19",
-      "page_rank": 13,
-      "passage_rank": 13
+      "page_rank": 20,
+      "passage_rank": 20
     },
     "crv-007": {
       "fingerprint": "439978a3b893",
@@ -53,7 +54,7 @@
     },
     "crv-009": {
       "fingerprint": "122593992432",
-      "page_rank": 6,
+      "page_rank": 4,
       "passage_rank": null
     },
     "crv-010": {
@@ -63,8 +64,8 @@
     },
     "crv-011": {
       "fingerprint": "88eb10fad00a",
-      "page_rank": null,
-      "passage_rank": null
+      "page_rank": 20,
+      "passage_rank": 20
     },
     "crv-012": {
       "fingerprint": "a536a3cfb717",
@@ -89,7 +90,7 @@
     "crv-016": {
       "fingerprint": "30babeeeac21",
       "page_rank": 1,
-      "passage_rank": 4
+      "passage_rank": 2
     },
     "crv-017": {
       "fingerprint": "b5f6093e50a2",
@@ -104,22 +105,22 @@
     "crv-019": {
       "fingerprint": "b3600efb0d0b",
       "page_rank": 3,
-      "passage_rank": 12
+      "passage_rank": 10
     },
     "crv-020": {
       "fingerprint": "0a5edb24d2e4",
-      "page_rank": null,
-      "passage_rank": null
+      "page_rank": 2,
+      "passage_rank": 2
     },
     "crv-021": {
       "fingerprint": "9bac06b1e5d5",
-      "page_rank": null,
-      "passage_rank": null
+      "page_rank": 4,
+      "passage_rank": 4
     },
     "crv-022": {
       "fingerprint": "96d9dd184a3d",
-      "page_rank": 2,
-      "passage_rank": 2
+      "page_rank": 3,
+      "passage_rank": 3
     },
     "crv-023": {
       "fingerprint": "cd02bb659362",
@@ -128,8 +129,8 @@
     },
     "crv-024": {
       "fingerprint": "c6b16a8e9ce4",
-      "page_rank": 8,
-      "passage_rank": 8
+      "page_rank": 7,
+      "passage_rank": 7
     },
     "crv-025": {
       "fingerprint": "a0f5b9bd1ba2",
