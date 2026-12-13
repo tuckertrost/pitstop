@@ -16,6 +16,7 @@ from pitstop.ingest.descriptions import (
     add_drafts,
     description_report,
     load_descriptions,
+    lost_descriptions,
     parse_answer,
     to_describe,
     vision_model,
@@ -79,6 +80,27 @@ def test_drafts_are_added_for_new_pictures_only(tmp_path):
     assert not found["honda/b"].checked
     assert "# ok" in path.read_text()
     assert path.read_text().count("What the pictures in this brand's manuals look like") == 1
+
+
+def test_a_draft_starts_on_a_new_line(tmp_path):
+    """Some editors leave out the newline at the end of a file."""
+    path = tmp_path / "honda.yaml"
+    path.write_text("- {figure: honda/a, printed: p}")
+
+    add_drafts(path, [figure("b")], lambda _: screen(), lambda *_: ("HOLD", ""))
+
+    assert list(load_descriptions(path)) == ["honda/a", "honda/b"]
+
+
+def test_checked_descriptions_without_a_picture_are_found():
+    entries = [
+        Description("honda/a", "2022-honda-cr-v p. 89", "HOLD", checked=True),
+        Description("honda/b", "2022-honda-cr-v p. 90", "HOLD", checked=True),
+        Description("honda/c", "2022-honda-cr-v p. 91", "HOLD"),  # only a draft
+        Description("honda/d", "2022-honda-civic p. 89", "HOLD", checked=True),  # another car's
+    ]
+
+    assert lost_descriptions(entries, [figure("a")], "2022-honda-cr-v") == [entries[1]]
 
 
 def test_stopping_halfway_keeps_the_drafts_so_far(tmp_path):
@@ -190,6 +212,7 @@ def test_the_model_gets_a_dark_screen_as_dark_words_on_white():
         httpx.Response(500, json={"choices": [{"message": {"content": "LOOKS: A car."}}]}),
         httpx.Response(200, text="hi"),
         httpx.Response(200, json={}),
+        httpx.Response(200, json={"choices": [{"message": {"content": None}}]}),
     ],
 )
 def test_a_model_that_cant_be_used_is_reported(response):

@@ -17,6 +17,7 @@ from pathlib import Path
 import pymupdf
 from PIL import Image
 
+from pitstop.ingest.loaders.pdf_single import open_pdf
 from pitstop.ingest.pages import Figure, Page
 
 DPI = {"picture": 200, "symbol": 400}  # symbols are under half an inch wide
@@ -47,7 +48,7 @@ class Crop:
 def crop_figures(pages: Sequence[Page], manuals_dir: Path) -> Iterator[Crop]:
     """Every picture on these pages, in reading order, drawn from its PDF."""
     for source_file, group in groupby(pages, key=lambda page: page.source_file):
-        with pymupdf.open(manuals_dir / source_file) as doc:
+        with open_pdf(manuals_dir / source_file) as doc:
             for page in group:
                 for figure in page.figures:
                     yield Crop(page, figure, _draw(doc[page.source_index], figure))

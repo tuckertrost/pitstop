@@ -41,6 +41,17 @@ def test_the_picture_that_comes_with_a_result_is_ranked_and_counted(store):
     assert (second.figure, second.pictures) == (2, 2)
 
 
+def test_only_pictures_in_the_top_5_are_counted(store, monkeypatch):
+    """The person sees those. Counting more would make the score look harder to get."""
+    monkeypatch.setattr("pitstop.evals.retrieval.TOP", 1)
+    second = replace(PRESSURE, question="CR2032 CR2032 battery remote type tire")
+
+    [result] = run_retrieval(store, FakeEmbedder(), [second], "words").results
+
+    assert len(result.results) > 1
+    assert result.pictures == 0
+
+
 def test_the_methods_really_search_differently(store):
     # The fake model knows nothing about battery codes, so only the word search is sure of it.
     words, meaning = (

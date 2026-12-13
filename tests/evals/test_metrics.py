@@ -31,8 +31,8 @@ def test_first_figure_is_the_right_symbol_wherever_it_is_printed():
         for r, c in zip([result(640, "x")] * 5, "abcde", strict=True)
     ]
 
-    def figure(chunk_id, *, kind="symbol", name="Horn Indicator", page=640):
-        return Figure("honda/1", "car", chunk_id, kind, name, page, "m.pdf", 1, 9, 9)
+    def figure(chunk_id, *, kind="symbol", name="Horn Indicator", page=640, words=""):
+        return Figure("honda/1", "car", chunk_id, kind, name, page, "m.pdf", 1, 9, 9, words)
 
     wrong = [
         figure("a", name="Fog Light Indicator"),
@@ -40,6 +40,11 @@ def test_first_figure_is_the_right_symbol_wherever_it_is_printed():
     ]
     assert first_figure(question, results, [*wrong, figure("e"), figure("d", page=12)]) == 4
     assert first_figure(question, results, wrong) is None
+
+    # A question about a message expects the words on it, and not its light.
+    message = replace(HORN, expected_figures=("Check Horn",))
+    shown = figure("c", kind="picture", words="Warning: Check Horn")
+    assert first_figure(message, results, [*wrong, shown]) == 3
 
 
 def test_recall_counts_ranks_up_to_k():

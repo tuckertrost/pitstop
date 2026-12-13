@@ -120,6 +120,24 @@ def load_descriptions(path: Path) -> dict[str, Description]:
     return found
 
 
+def lost_descriptions(
+    descriptions: Iterable[Description], figures: Iterable[Figure], vehicle_id: str
+) -> list[Description]:
+    """This vehicle's checked descriptions whose picture isn't one of its `figures` any more.
+
+    A picture's ID can change: a new version of PyMuPDF may draw it differently, or another
+    vehicle's copy may be stored first. Then its description has to be moved to the new ID.
+    """
+    stored = {figure.figure_id for figure in figures}
+    return [
+        description
+        for description in descriptions
+        if description.checked
+        and description.printed.split(" ")[0] == vehicle_id
+        and description.figure not in stored
+    ]
+
+
 def add_drafts(
     path: Path, figures: Sequence[Figure], picture: Callable[[str], bytes], describe: Describe
 ) -> int:
@@ -136,7 +154,9 @@ def add_drafts(
         draft = Description(figure.figure_id, f"{figure.vehicle_id} {page}", words, looks)
         path.parent.mkdir(parents=True, exist_ok=True)
         text = yaml.safe_dump([asdict(draft)], sort_keys=False, allow_unicode=True, width=96)
-        start = "" if path.exists() else HEADER
+        start = HEADER
+        if path.exists():  # some editors leave out the newline at the end
+            start = "" if path.read_text(encoding="utf-8").endswith("\n") else "\n"
         with path.open("a", encoding="utf-8") as file:
             file.write(f"{start}{text}\n")
     return len(missing)
@@ -165,6 +185,8 @@ def vision_model(base_url: str, model: str, client: httpx.Client | None = None) 
             response = client.post(f"{base_url.rstrip('/')}/chat/completions", json=request)
             response.raise_for_status()
             answer = response.json()["choices"][0]["message"]["content"]
+            if not isinstance(answer, str):
+                raise TypeError(f"the answer is {answer!r}")
         except (httpx.HTTPError, ValueError, LookupError, TypeError) as exc:
             raise DescriptionError(
                 f"the vision model {model} at {base_url} gave no answer ({exc!r}). Is Ollama "

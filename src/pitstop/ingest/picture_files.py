@@ -14,15 +14,17 @@ from __future__ import annotations
 import hashlib
 import re
 from collections.abc import Collection
+from math import ceil
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 QUALITY = 80  # of the WebP files, out of 100
-GRID = 128  # pictures are compared as this many squares across and down
+GRID = 128  # pictures are compared as at least this many squares across and down
+SQUARE = 4  # pixels: and no square is bigger than this, or one small label would be averaged away
 # How much a square's shade may differ, out of 255. In the CR-V manual, pictures of the same
-# size that show different things differ by at least 100.
+# size that show different things differ by at least 90.
 MAX_DIFFERENCE = 75
 
 
@@ -48,7 +50,7 @@ class PictureFolder:
         """Save a picture, unless it's here already. Returns its figure ID: "honda/3f9a1c04d2e7"."""
         shades = _shades(image)
         for figure_id, size, known in self._known:
-            if size == image.size and np.abs(known - shades).max() <= MAX_DIFFERENCE:
+            if size == image.size and _difference(known, shades) <= MAX_DIFFERENCE:
                 return figure_id
         code = hashlib.sha256(f"{image.size}".encode() + image.tobytes()).hexdigest()[:12]
         figure_id = f"{self._brand}/{code}"
@@ -78,5 +80,10 @@ class PictureFolder:
 
 def _shades(image: Image.Image) -> np.ndarray:
     """The average colour of each square of the grid. Colour counts: amber isn't green."""
-    small = image.convert("RGB").resize((GRID, GRID), Image.Resampling.BOX)
-    return np.asarray(small, dtype=np.int16)
+    grid = tuple(max(GRID, ceil(pixels / SQUARE)) for pixels in image.size)
+    return np.asarray(image.convert("RGB").resize(grid, Image.Resampling.BOX))
+
+
+def _difference(a: np.ndarray, b: np.ndarray) -> int:
+    """How much the two pictures differ in the square where they differ most."""
+    return int(np.abs(a.astype(np.int16) - b.astype(np.int16)).max())

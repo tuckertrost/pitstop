@@ -12,7 +12,12 @@ from pathlib import Path
 import pymupdf
 
 from pitstop.ingest.loaders import ManualLoadError
-from pitstop.ingest.loaders.pdf_figures import find_figures, read_shapes, without_repeats
+from pitstop.ingest.loaders.pdf_figures import (
+    find_figures,
+    has_loose_symbols,
+    read_shapes,
+    without_repeats,
+)
 from pitstop.ingest.loaders.pdf_tables import find_table_areas
 from pitstop.ingest.page_numbers import assign_printed_pages, number_candidates
 from pitstop.ingest.pages import BBox, Bookmark, ImageBlock, Line, Manual, Page, Span, TextBlock
@@ -47,13 +52,13 @@ def read_pdf(
     `layout` also finds where the tables and pictures are, which is slow (about 40 seconds for
     670 pages).
     """
-    with _open_pdf(path) as doc:
+    with open_pdf(path) as doc:
         raw = [_read_page(page) for page in doc]
         areas = [
             find_table_areas(page, blocks) if layout else ()
             for page, (_, _, blocks, _) in zip(doc, raw, strict=True)
         ]
-        shapes = without_repeats([read_shapes(page) for page in doc]) if layout else []
+        shapes = without_repeats([read_shapes(page) for page in doc], areas) if layout else []
     figures = (
         [
             find_figures(drawn, blocks, tables, (width, height))
@@ -78,6 +83,7 @@ def read_pdf(
             image_blocks=images,
             table_areas=areas[index],
             figures=figures[index],
+            loose_symbols=layout and has_loose_symbols(shapes[index], areas[index]),
         )
         for index, (width, height, blocks, images) in enumerate(raw)
     ]
@@ -132,15 +138,15 @@ def read_bookmarks(path: Path, *, first_position: int = 1) -> list[Bookmark]:
 
     Bookmarks that point nowhere are skipped.
     """
-    with _open_pdf(path) as doc:
+    with open_pdf(path) as doc:
         toc = doc.get_toc(simple=True)
     return [
         Bookmark(level, title, first_position + page - 1) for level, title, page in toc if page >= 1
     ]
 
 
-def _open_pdf(path: Path) -> pymupdf.Document:
-    """Open a PDF, or raise ManualLoadError saying what's wrong with the file."""
+def open_pdf(path: Path) -> pymupdf.Document:
+    """Open a PDF with its pages upright, or raise ManualLoadError saying what's wrong with it."""
     if not path.is_file():
         raise ManualLoadError(f"Manual file not found: {path}")
     # PyMuPDF also opens HTML, images and e-books, even when told the file is a PDF, so a
@@ -155,4 +161,8 @@ def _open_pdf(path: Path) -> pymupdf.Document:
     if doc.needs_pass:
         doc.close()
         raise ManualLoadError(f"{path} is password protected")
+    for page in doc:
+        if page.rotation:
+            # Positions on a turned page don't match how it's shown. This makes them match.
+            page.remove_rotation()
     return doc

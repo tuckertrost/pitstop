@@ -3,7 +3,7 @@
 from io import BytesIO
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from pitstop.ingest.picture_files import PictureFolder
 
@@ -49,6 +49,20 @@ def test_a_small_difference_makes_another_picture(tmp_path, folder):
 
     assert len({folder.add(image) for image in different}) == len(different)
     assert len(files(tmp_path)) == len(different)
+
+
+@pytest.mark.parametrize(("one", "other"), [("1", "7"), ("3", "8"), ("15 A", "20 A")])
+def test_one_small_label_makes_a_large_drawing_another_picture(folder, one, other):
+    """Such as the number beside a part, or a fuse's rating."""
+
+    def drawing(label: str) -> Image.Image:
+        image = Image.new("RGB", (1024, 700), "white")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((50, 50, 970, 650), outline="black", width=4)
+        draw.text((511, 353), label, fill="black", font=ImageFont.load_default(25))
+        return image
+
+    assert folder.add(drawing(one)) != folder.add(drawing(other))
 
 
 def test_pictures_are_shared_with_the_brands_other_vehicles(tmp_path, folder):

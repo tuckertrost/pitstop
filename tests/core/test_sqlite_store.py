@@ -205,6 +205,36 @@ def test_a_shared_picture_gets_the_newest_description(store):
     assert [(f.words, f.looks) for f in store.figures(CRV)] == [("Hood Open", "A car.")]
 
 
+def test_a_corrected_description_is_searched_for_every_vehicle_that_shares_it(store):
+    """Otherwise the other car would still be found by the mistake."""
+    civic = "2022-honda-civic"
+    add(store, chunk(1, "Text."), chunk(2, "More."), figures=[figure("a1", words="fuse")])
+
+    def found(query: str) -> dict[str, list[str]]:
+        return {v: ids(store.keyword_search(v, query, 5)) for v in (CRV, civic)}
+
+    for words, right, wrong in (("oil", "oil", "fuse"), ("", "text", "oil")):
+        add(
+            store,
+            chunk(1, "Text.", civic),
+            vehicle_id=civic,
+            figures=[figure("a1", vehicle_id=civic, words=words)],
+        )
+        both = {v: [f"{v}/owners-manual/0001"] for v in (CRV, civic)}
+        assert found(right) == both
+        assert found(wrong) == {CRV: [], civic: []}
+        if words:
+            nearest = store.vector_search(CRV, EMBEDDER.embed(["oil"])[0], 1)
+            assert (ids(nearest), round(nearest[0].score, 3)) == (both[CRV], 1.0)
+
+
+def test_any_number_of_pictures_without_a_description_can_be_stored(store):
+    """sqlite-vec looks at 4,096 rows at most, so they mustn't count."""
+    add(store, chunk(1, "Tires."), figures=[figure(f"x{n}") for n in range(4100)])
+
+    assert len(store.vector_search(CRV, EMBEDDER.embed(["tire"])[0], 5)) == 1
+
+
 def test_only_stored_pictures_can_be_read(path, store):
     add(store, chunk(1, "Text."), figures=[figure("a1"), figure("lost")])
     folder = path.parent / "figures" / "honda"

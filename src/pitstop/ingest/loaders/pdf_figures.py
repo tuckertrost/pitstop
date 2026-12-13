@@ -31,6 +31,7 @@ GAP = 8.0  # points between the parts of one picture
 REACH = 8.0  # points from the end of a pointer line to its label
 MIN_PICTURE = 30.0  # points, both ways: smaller ones are icons in a line of text
 MIN_SYMBOL = 10.0  # points: the longer side of a symbol in a table cell
+BESIDE = 60.0  # points: a column of warning lights is about this wide
 MAX_SHARE = 0.75  # a box covering more of the page than this is a background
 MOSTLY = 0.6  # ink is in a box when this share of it is: an image can be cut off by its frame
 NESTED = 3.0  # a box up to this many times bigger than the one inside it is its frame
@@ -65,15 +66,42 @@ def read_shapes(page: pymupdf.Page) -> Shapes:
     return Shapes(_boxes(ink), _boxes(boxes), _boxes(lines))
 
 
-def without_repeats(pages: Sequence[Shapes]) -> list[Shapes]:
-    """The pages' shapes without those in the same place on many pages, such as side tabs."""
+def without_repeats(pages: Sequence[Shapes], tables: Sequence[Sequence[BBox]]) -> list[Shapes]:
+    """The pages' shapes without those in the same place on many pages, such as side tabs.
+
+    Those in the page's `tables` are kept. In a short PDF, the same table on every page can have
+    its warning lights in the same places.
+    """
     limit = max(MIN_REPEATS, REPEATED * len(pages))
     seen = Counter(shape for page in pages for shape in {*page.ink, *page.boxes, *page.lines})
 
-    def rare(shapes: Iterable[BBox]) -> tuple[BBox, ...]:
-        return tuple(shape for shape in shapes if seen[shape] < limit)
+    def rare(shapes: Iterable[BBox], areas: Sequence[BBox]) -> tuple[BBox, ...]:
+        return tuple(
+            shape
+            for shape in shapes
+            if seen[shape] < limit or any(_inside(shape, area, EDGE) for area in areas)
+        )
 
-    return [Shapes(rare(page.ink), rare(page.boxes), rare(page.lines)) for page in pages]
+    return [
+        Shapes(rare(page.ink, areas), rare(page.boxes, areas), rare(page.lines, areas))
+        for page, areas in zip(pages, tables, strict=True)
+    ]
+
+
+def has_loose_symbols(shapes: Shapes, tables: Sequence[BBox]) -> bool:
+    """True if a table on the page has a picture that isn't in one of its boxes.
+
+    That happens when its rows are drawn with lines. Their cells aren't known, so a warning light
+    there has no name, and a small one isn't found at all. The table's area can also leave out a
+    first column with no text in it, so this looks beside the table too.
+    """
+    return any(
+        _inside(ink, (table[0] - BESIDE, table[1], table[2] + BESIDE, table[3]), EDGE)
+        and max(_width(ink), _height(ink)) >= MIN_SYMBOL
+        and not any(_share(ink, box) >= MOSTLY for box in shapes.boxes if _inside(box, table, EDGE))
+        for table in tables
+        for ink in shapes.ink
+    )
 
 
 def find_figures(
@@ -162,7 +190,12 @@ def _in_a_cell(
     tables: Sequence[BBox],
     blocks: Sequence[TextBlock],
 ) -> Figure | None:
-    """The picture in a table cell, with any labels around it, named by its row."""
+    """The picture in a table cell, with any labels around it, named by its row.
+
+    One that starts the row is a symbol, and the text after it is its name. One after that is a
+    message that belongs to it, unless the row's columns start over: some tables have two lights
+    in each row.
+    """
     if max(_width(_around(inks)), _height(_around(inks))) < MIN_SYMBOL:
         return None
     table = next(table for table in tables if _inside(cell, table, EDGE))
@@ -170,16 +203,23 @@ def _in_a_cell(
         box
         for box in boxes
         if _inside(box, table, EDGE)
-        and box not in framed
         and (box[2] <= cell[0] + EDGE or box[0] >= cell[2] - EDGE)
         and _shared_height(box, cell) >= 0.6 * min(_height(box), _height(cell))
     ]
-    names = [(box, name) for box in row if (name := _lines_in(box, blocks))]
+    names = sorted(
+        ((box, name) for box in row if box not in framed and (name := _lines_in(box, blocks))),
+        key=lambda named: (named[0][0], _area(named[0])),
+    )
     if not names:
         return Figure(_around(inks))
-    beside, name = min(names, key=lambda named: (named[0][0], _area(named[0])))
-    labels = [line.bbox for line in _lines_in(cell, blocks)]
+    beside, name = names[0]
     kind = "symbol" if cell[0] < beside[0] else "picture"
+    if kind == "picture":
+        first = min(row)
+        after = [named for named in names if 0 <= named[0][0] - cell[2] + EDGE <= 2 * EDGE]
+        if first in framed and abs(_width(first) - _width(cell)) <= EDGE and after:
+            kind, (_, name) = "symbol", after[0]
+    labels = [line.bbox for line in _lines_in(cell, blocks)]
     return Figure(_around([*inks, *labels]), kind=kind, name_lines=name)
 
 

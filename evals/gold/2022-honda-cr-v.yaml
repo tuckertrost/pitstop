@@ -232,6 +232,7 @@
     - "The driver assist systems come back once it cools"
   expected_figures:
     - "temperature inside the front sensor camera is too high"
+    - "Camera Temperature Too High"
 
 - id: crv-019
   vehicle_id: 2022-honda-cr-v

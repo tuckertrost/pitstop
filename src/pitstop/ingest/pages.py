@@ -114,6 +114,8 @@ class Page:
     # Where the page's tables are. Their text stays in `text_blocks`.
     table_areas: tuple[BBox, ...] = ()
     figures: tuple[Figure, ...] = ()
+    # True if a table has pictures whose row isn't known, so warning lights may be missing.
+    loose_symbols: bool = False
     # Running headers, footers and side tabs that cleaning took out of `text_blocks`. Kept
     # because a breadcrumb header can name the page's section.
     margin_lines: tuple[Line, ...] = ()

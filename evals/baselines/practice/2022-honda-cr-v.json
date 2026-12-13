@@ -1,15 +1,15 @@
 {
   "vehicle_id": "2022-honda-cr-v",
   "details": {
-    "Run": "2026-12-12 23:41:08",
+    "Run": "2026-12-13 00:01:41",
     "Question set": "practice",
     "Vehicles": "2022-honda-cr-v",
     "Embedding model": "BAAI/bge-small-en-v1.5 (384 dimensions, fastembed)",
     "Results checked per question": "20",
-    "Database": "f741c90a4cd6",
+    "Database": "b41e3cf393ac",
     "Questions": "75ae0c0c0160",
-    "Code": "9511c4d75681",
-    "Commit": "f69d331 with uncommitted changes"
+    "Code": "67568f25beec",
+    "Commit": "bff24ea with uncommitted changes"
   },
   "questions": {
     "crv-p01": {

@@ -646,7 +646,7 @@
 - figure: honda/2b00b694ede3
   printed: 2022-honda-cr-v p. 108
   words: Lane Departure
-  looks: A solid box with a steering wheel in it.
+  looks: A solid box with a steering wheel in it, held by two hands.
   checked: true
 
 - figure: honda/4318e7456d0b
@@ -706,7 +706,7 @@
 - figure: honda/1053d87d834f
   printed: 2022-honda-cr-v p. 111
   words: Auto Engine Idle Stop Unavailable
-  looks: A letter A inside a circular arrow.
+  looks: A letter A inside a circular arrow, with a diagonal line through it.
   checked: true
 
 - figure: honda/f7c963c30317
@@ -718,7 +718,7 @@
 - figure: honda/281d652383c9
   printed: 2022-honda-cr-v p. 112
   words: 'Auto Engine Idle Stop: Engine Will Restart Soon'
-  looks: A letter A inside a circular arrow.
+  looks: A letter A inside a circular arrow, with a diagonal line through it.
   checked: true
 
 - figure: honda/4af82d9e7901

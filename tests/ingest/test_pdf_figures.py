@@ -18,7 +18,9 @@ def figures(tmp_path):
             draw(doc.new_page(width=596, height=420))
         doc.save(tmp_path / "f.pdf")
         doc.close()
-        return read_pdf(tmp_path / "f.pdf", source_file="f.pdf", layout=True)[0].figures
+        pages = read_pdf(tmp_path / "f.pdf", source_file="f.pdf", layout=True)
+        assert not pages[0].loose_symbols
+        return pages[0].figures
 
     return find
 
@@ -116,6 +118,65 @@ def test_a_symbol_in_a_table_is_named_by_its_row(figures):
     }
 
 
+def lights_table(page, *, boxes: bool = True):
+    """Three warning lights, with a box around each cell or only lines between the rows."""
+    rows = ["Low Fuel Indicator", "Low Oil Indicator", "Airbag Indicator"]
+    for number, texts in enumerate([["Indicator", "Name"], *(["", name] for name in rows)]):
+        y = 80 + number * 50
+        for (x0, x1), text in zip([(40, 90), (90, 290)], texts, strict=True):
+            if boxes:
+                box(page, x0, y, x1, y + 50, fill=GREY if text else DARK)
+            write(page, x0 + 4, y + 14, text)
+        if number:
+            blob(page, 55, y + 10, 75, y + 30, fill=(0.1, 0.1, 0.1))
+    if not boxes:
+        for number in range(5):
+            page.draw_line((40, 80 + number * 50), (290, 80 + number * 50), width=0.7)
+        for x in (40, 90, 290):
+            page.draw_line((x, 80), (x, 280), width=0.7)
+
+
+def test_each_of_two_symbols_in_a_row_gets_its_own_name(figures):
+    """A name from the wrong half of the table would show the wrong warning."""
+
+    def draw(page):
+        columns = [(40, 90), (90, 240), (240, 290), (290, 440)]
+        rows = [["Indicator", "Name"] * 2, ["", "Low Fuel", "", "Seat Belt"]]
+        rows += [["", "Low Oil", "", "Airbag"]]
+        for number, texts in enumerate(rows):
+            y = 80 + number * 50
+            for (x0, x1), text in zip(columns, texts, strict=True):
+                box(page, x0, y, x1, y + 50, fill=GREY if text else DARK)
+                write(page, x0 + 4, y + 14, text)
+                if not text:
+                    blob(page, x0 + 15, y + 10, x0 + 35, y + 30)
+
+    found = {(f.kind, f.name, round(f.bbox[0])) for f in figures(draw)}
+    assert found == {
+        ("symbol", "Low Fuel", 55),
+        ("symbol", "Seat Belt", 255),
+        ("symbol", "Low Oil", 55),
+        ("symbol", "Airbag", 255),
+    }
+
+
+def test_the_same_table_on_many_pages_keeps_its_symbols(figures):
+    """In a short PDF, lights in the same places on 5 pages aren't the page's design."""
+    assert len(figures(lights_table, pages=8)) == 3
+
+
+def test_a_table_without_boxes_is_reported(tmp_path):
+    """Its lights can't be matched to their rows yet, and that mustn't go unnoticed."""
+    doc = pymupdf.open()
+    lights_table(doc.new_page(width=596, height=420), boxes=False)
+    lights_table(doc.new_page(width=596, height=420))
+    doc.save(tmp_path / "f.pdf")
+
+    ruled, boxed = read_pdf(tmp_path / "f.pdf", source_file="f.pdf", layout=True)
+    assert (ruled.loose_symbols, boxed.loose_symbols) == (True, False)
+    assert len(boxed.figures) == 3
+
+
 def test_pointer_lines_lead_to_the_labels_around_a_drawing(figures):
     def draw(page):
         photo(page, 100, 100, 200, 200)
@@ -146,6 +207,15 @@ def test_text_boxes_and_small_icons_are_not_pictures(figures):
             write(page, 42, y, "Never put hands in the fan.")
         blob(page, 44, 82, 52, 90)  # a warning sign in the box
         blob(page, 300, 80, 312, 92)  # a button's icon in a line of text
+
+    assert figures(draw) == ()
+
+
+def test_an_image_under_text_is_not_a_picture(figures):
+    def draw(page):
+        photo(page, 40, 80, 190, 125)  # a background, with no box around it
+        for y in (91, 102, 113, 123):
+            write(page, 42, y, "Never put your hands in the fan.")
 
     assert figures(draw) == ()
 

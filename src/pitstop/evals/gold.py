@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -70,7 +70,7 @@ class GoldQuestion:
     expected_pages: tuple[int, ...] = ()  # printed page numbers; any one of them is right
     answer_text: tuple[str, ...] = ()  # short phrases from the manual; any one is enough
     key_facts: tuple[str, ...] = ()  # what a written answer must say, for the M5 evals
-    expected_figures: tuple[str, ...] = ()  # words from a right symbol's name; optional
+    expected_figures: tuple[str, ...] = ()  # words from a right light's name, or from a message
 
     @property
     def must_decline(self) -> bool:
@@ -93,12 +93,14 @@ class GoldQuestion:
     def expects_figure(self, figure: Figure) -> bool:
         """True if this is the light or message the question is about.
 
-        Only symbols count. A light's row also has the messages that can come with it, and those
-        have the light's name too. It can be on any page: where a light's row runs on to the next
-        page, the light is printed there again.
+        A name only counts for symbols. A light's row also has the messages that can come with
+        it, and those have the light's name too. A message is known by the words on it. It can be
+        on any page: where a light's row runs on to the next page, the light is printed there again.
         """
-        return figure.kind == "symbol" and any(
-            contains(figure.name, words) for words in self.expected_figures
+        return any(
+            contains(figure.words, words)
+            or (figure.kind == "symbol" and contains(figure.name, words))
+            for words in self.expected_figures
         )
 
 
@@ -164,9 +166,11 @@ def check_gold(questions: Sequence[GoldQuestion], store: Store) -> list[str]:
             problems += [f"{question.id}: {p!r} isn't on any of its pages" for p in missing]
         figures = [f for page in chunks for f in store.figures_on_page(question.vehicle_id, page)]
         problems += [
-            f"{question.id}: no symbol named {words!r} is on its pages"
+            f"{question.id}: no light or message {words!r} is on its pages"
             for words in question.expected_figures
-            if not any(f.kind == "symbol" and contains(f.name, words) for f in figures)
+            if not any(
+                replace(question, expected_figures=(words,)).expects_figure(f) for f in figures
+            )
         ]
     return problems
 

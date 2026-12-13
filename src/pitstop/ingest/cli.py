@@ -43,6 +43,7 @@ from pitstop.vehicles import VehicleConfig, VehicleConfigError, load_vehicles, s
 
 if TYPE_CHECKING:
     from pitstop.ingest.descriptions import Describe
+    from pitstop.ingest.pages import Page
 
 
 def main(
@@ -181,7 +182,7 @@ def _ingest(
     from pitstop.ingest.chunk_report import chunk_report
     from pitstop.ingest.chunking import bge_token_counter, chunk_sections
     from pitstop.ingest.cleaning_report import cleaning_report
-    from pitstop.ingest.descriptions import load_descriptions, to_describe
+    from pitstop.ingest.descriptions import load_descriptions, lost_descriptions, to_describe
     from pitstop.ingest.figures import crop_figures, figure_report
     from pitstop.ingest.loaders import load_manual
     from pitstop.ingest.normalize import clean_manual
@@ -220,6 +221,7 @@ def _ingest(
                     f"{vehicle.vehicle_id}: {symbols} symbols and {len(crops) - symbols} "
                     f"pictures. Open {path}\n"
                 )
+                _warn_about_symbols(vehicle.vehicle_id, result.pages, symbols, out)
             if count_tokens is None:
                 continue
             found = chunk_sections(build_sections(result.pages, manual.bookmarks), count_tokens)
@@ -239,7 +241,34 @@ def _ingest(
                 f"{vehicle.vehicle_id}: {described} of {len(signs)} lights and messages have a "
                 "checked description\n"
             )
+            if lost := lost_descriptions(descriptions.values(), figures, vehicle.vehicle_id):
+                names = "; ".join(f"{entry.figure} ({entry.printed})" for entry in lost)
+                out.write(
+                    f"{vehicle.vehicle_id}: WARNING: {len(lost)} checked descriptions aren't used, "
+                    "because their picture has another ID now. Run `describe`, then move each one "
+                    f"to the new ID: {names}\n"
+                )
+            symbols = sum(figure.kind == "symbol" for figure in figures)
+            _warn_about_symbols(vehicle.vehicle_id, result.pages, symbols, out)
     return 0
+
+
+def _warn_about_symbols(vehicle_id: str, pages: Sequence[Page], symbols: int, out: TextIO) -> None:
+    """Say so when a manual's warning lights may be missing, or nobody would notice."""
+    loose = [
+        page.printed_page or f"PDF {page.source_index + 1}" for page in pages if page.loose_symbols
+    ]
+    if loose:
+        out.write(
+            f"{vehicle_id}: WARNING: warning lights may be missing or have no name on p. "
+            f"{', '.join(loose)}: tables there have pictures that aren't in a box, so their row "
+            "isn't known\n"
+        )
+    if not symbols:
+        out.write(
+            f"{vehicle_id}: WARNING: no warning lights were found. If the manual has a table of "
+            "them, Pitstop can't read how it's drawn yet\n"
+        )
 
 
 if __name__ == "__main__":

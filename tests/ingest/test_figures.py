@@ -4,6 +4,7 @@ import pymupdf
 from PIL import Image
 
 from pitstop.ingest.figures import MAX_WIDTH, Crop, crop_figures, figure_report
+from pitstop.ingest.loaders.pdf_single import read_pdf
 from pitstop.ingest.pages import Figure, Line, Page, Span
 from pitstop.ingest.picture_files import PictureFolder
 
@@ -38,6 +39,21 @@ def test_each_picture_is_cut_from_its_own_page(tmp_path):
     assert [crop.image.getpixel((50, 50)) for crop in crops] == [BLUE, RED]
     # A margin of one point each side, at 200 dots an inch.
     assert abs(crops[0].image.width - 73 / 72 * 200) <= 2
+
+
+def test_a_picture_on_a_turned_page_is_cut_out_whole(tmp_path):
+    doc = pymupdf.open()
+    sheet = doc.new_page(width=596, height=420)
+    sheet.draw_rect(pymupdf.Rect(40, 60, 240, 160), color=None, fill=(0.8, 0.8, 0.8))
+    sheet.draw_oval(pymupdf.Rect(60, 70, 220, 150), color=None, fill=(0, 0, 0))
+    sheet.set_rotation(90)
+    doc.save(tmp_path / "a.pdf")
+
+    [crop] = crop_figures(read_pdf(tmp_path / "a.pdf", source_file="a.pdf", layout=True), tmp_path)
+
+    assert crop.image.height > 1.8 * crop.image.width  # it lay flat before the page was turned
+    middle = crop.image.getpixel((crop.image.width // 2, crop.image.height // 2))
+    assert max(middle) < 20
 
 
 def test_symbols_are_sharper_and_wide_pictures_are_capped(tmp_path):
