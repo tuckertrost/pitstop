@@ -107,10 +107,16 @@ def test_wrong_values_name_the_question(tmp_path, changes, message):
         load_gold(write(tmp_path, HORN | changes))
 
 
-@pytest.mark.parametrize("key", ["expected_pages", "answer_text", "key_facts"])
+@pytest.mark.parametrize("key", ["expected_pages", "answer_text", "key_facts", "expected_figures"])
 def test_a_question_to_decline_has_no_answer(tmp_path, key):
     with pytest.raises(GoldError, match=f"'unanswerable' question can't have '{key}'"):
-        load_gold(write(tmp_path, TORQUE | {key: HORN[key]}))
+        load_gold(write(tmp_path, TORQUE | {key: HORN.get(key, ["Horn"])}))
+
+
+def test_a_question_can_name_the_right_picture(tmp_path):
+    [horn] = load_gold(write(tmp_path, HORN | {"expected_figures": ["Horn Indicator"]}))
+
+    assert horn.expected_figures == ("Horn Indicator",)
 
 
 def test_repeated_ids_and_questions_are_rejected(tmp_path):
@@ -242,7 +248,7 @@ def test_practice_questions_do_not_copy_gold_questions():
     gold = load_gold(REPO_GOLD / f"{CRV}.yaml")
     practice = load_gold(EVALS / "practice" / f"{CRV}.yaml")
 
-    assert len(practice) == 89
+    assert len(practice) == 109
     assert not {q.id for q in gold} & {q.id for q in practice}
     assert not plain(q.question for q in gold) & plain(q.question for q in practice)
     assert not plain(p for q in gold for p in q.answer_text) & plain(

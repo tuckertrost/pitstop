@@ -40,7 +40,7 @@ DECLINE_TYPES = ("unanswerable", "wrong_vehicle")  # the manual doesn't hold the
 TYPES = ANSWERABLE_TYPES + DECLINE_TYPES
 
 ANSWER_FIELDS = ("expected_pages", "answer_text", "key_facts")
-FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS)
+FIELDS = ("id", "vehicle_id", "type", "question", *ANSWER_FIELDS, "expected_figures")
 
 
 class GoldError(ValueError):
@@ -70,6 +70,7 @@ class GoldQuestion:
     expected_pages: tuple[int, ...] = ()  # printed page numbers; any one of them is right
     answer_text: tuple[str, ...] = ()  # short phrases from the manual; any one is enough
     key_facts: tuple[str, ...] = ()  # what a written answer must say, for the M5 evals
+    expected_figures: tuple[str, ...] = ()  # words from the name of a right picture; optional
 
     @property
     def must_decline(self) -> bool:
@@ -170,16 +171,17 @@ def _parse(entry: object, where: str, *, vehicle_id: str) -> GoldQuestion:
         expected_pages=_pages(entry, where),
         answer_text=_phrases(entry, "answer_text", where),
         key_facts=_phrases(entry, "key_facts", where),
+        expected_figures=_phrases(entry, "expected_figures", where),
     )
     if question.vehicle_id != vehicle_id:
         raise GoldError(f"{where}: 'vehicle_id' must match the file name, {vehicle_id!r}")
     if question.type not in TYPES:
         raise GoldError(f"{where}: 'type' must be one of: {', '.join(TYPES)}")
-    for name in ANSWER_FIELDS:
+    for name in (*ANSWER_FIELDS, "expected_figures"):
         filled = bool(getattr(question, name))
         if question.must_decline and filled:
             raise GoldError(f"{where}: a {question.type!r} question can't have '{name}'")
-        if not question.must_decline and not filled:
+        if name in ANSWER_FIELDS and not question.must_decline and not filled:
             raise GoldError(f"{where}: missing or empty '{name}'")
     return question
 
