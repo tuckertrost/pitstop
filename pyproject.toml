@@ -7,11 +7,13 @@ requires-python = ">=3.12"
 dependencies = [
     "fastembed>=0.9.1",
     "httpx>=0.29.0",
+    "openai>=3.68.0",
     "pyyaml>=6.0.4",
     "sqlite-vec>=0.1.9",
 ]
 
 [project.scripts]
+pitstop-chat = "pitstop.llm.cli:main"
 pitstop-eval = "pitstop.evals.cli:main"
 pitstop-fetch = "pitstop.sources.cli:main"
 pitstop-ingest = "pitstop.ingest.cli:main"

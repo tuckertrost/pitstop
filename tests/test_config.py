@@ -22,6 +22,7 @@ def test_defaults_when_environment_is_empty():
     assert settings.vision_base_url == OLLAMA_URL
     assert settings.demo_max_questions == 20
     assert settings.llm_model is None
+    assert settings.llm_reasoning == "none"
     assert settings.llm_api_key is None
     assert settings.data_url_template is None
 
@@ -122,3 +123,9 @@ def test_http_settings_come_from_the_environment():
 def test_invalid_http_settings_are_rejected(name, raw, message):
     with pytest.raises(ConfigError, match=f"{name} must be.*{message}"):
         load_settings({name: raw})
+
+
+def test_how_long_the_model_thinks_is_one_of_a_few_words():
+    assert load_settings({"LLM_REASONING": "High"}).llm_reasoning == "high"
+    with pytest.raises(ConfigError, match="LLM_REASONING must be one of none, low"):
+        load_settings({"LLM_REASONING": "a lot"})

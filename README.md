@@ -108,10 +108,25 @@ If the cleaning report lists unrecognised symbols, look them up on the page and 
 Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
 PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).
 
+## Asking questions
+
+Answers are written by a language model. By default that's one on your own computer, in
+[Ollama](https://ollama.com). Set `LLM_MODEL` in `.env` to one that can call tools, such as
+`qwen3:14b` (about 9 GB to download, 14 GB of memory to run). Then ask about a car:
+
+```bash
+uv run --env-file .env pitstop-chat 2022-honda-cr-v "How do I reset the tire pressure light?"
+```
+
+Leave the question out to have a conversation. An answer takes 10 to 60 seconds on a laptop. You
+see each lookup as the model makes it, and under the answer the pages and records it read. If the
+answer cites a page the model didn't read, there's a warning. Check anything that matters on the
+page it cites: the model can still get things wrong.
+
 ## Looking things up
 
-The chat model will answer questions with eight lookups, such as `get_recalls` and
-`search_manual`. Run one by hand to see exactly what the model sees:
+The model answers with lookups such as `get_recalls` and `search_manual`. Run one by hand to see
+exactly what the model sees:
 
 ```bash
 uv run pitstop-tool get_recalls 2022-honda-cr-v

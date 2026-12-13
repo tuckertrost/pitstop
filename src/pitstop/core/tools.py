@@ -178,11 +178,11 @@ class Tools:
         """Search the car's owner's manual. Use it for how things work, warning lights and
         messages, maintenance, fluids and amounts, tires, fuses, bulbs and settings.
 
-        Search in the words a manual would use: "low tire pressure indicator" instead of "tire
-        thing lit up". To find a light by its looks, describe its shape. If nothing that comes
+        Search in the words a manual would use: "windshield wiper blade replacement" instead of
+        "new wipers". To find a light by its looks, describe its shape. If nothing that comes
         back answers the question, search again in other words before you give up.
 
-        Each passage starts with its page, such as [2022-honda-cr-v p. 594]. Cite the pages you
+        Each passage starts with its page, such as [2030-make-model p. 123]. Cite the pages you
         use, and copy numbers exactly. Passages that don't answer the question can be ignored.
         """
         self._vehicle(vehicle_id)
@@ -209,8 +209,8 @@ class Tools:
     def get_figure(self, vehicle_id: str, figure: str) -> ToolResult:
         """Get one picture from the car's manual, to show the owner.
 
-        `figure` is a figure ID from search_manual, such as honda/b2d929eae4db, or the manual's
-        name for a warning light or the words of a dashboard message, such as "Low Tire Pressure".
+        `figure` is a figure ID from search_manual, such as make/0123456789ab, or the name of a
+        warning light, or the words of a dashboard message.
         Use it when seeing a light, a message or a drawing helps. The manual is printed in gray,
         so pictures don't show a light's color.
         """
@@ -244,7 +244,7 @@ class Tools:
         """Get the safety recalls for this model: what's wrong, the risk, and the free repair.
 
         Use it for any question about recalls or whether a safety defect is repaired for free.
-        Cite each recall by its campaign number, such as 23V858000, and say when the data is from.
+        Cite each recall by its campaign number, such as 30V123000, and say when the data is from.
         It can't tell whether one car is included or was repaired.
         """
         vehicle = self._vehicle(vehicle_id)
@@ -279,9 +279,9 @@ class Tools:
         """Find out whether others have a problem: owner complaints to NHTSA and the maker's
         service bulletins to its dealers.
 
-        `problem` is the part and the symptom in one to three words, such as "steering sticky" or
-        "overheating". Leave it out for an overview of what goes wrong most on this model.
-        Cite bulletins by number, such as A24-011, and complaints as a count.
+        `problem` is the part and the symptom in one to three words, such as "wiper noise" or
+        "paint peeling". Leave it out for an overview of what goes wrong most on this model.
+        Cite bulletins by number, such as 30-123, and complaints as a count.
         """
         vehicle = self._vehicle(vehicle_id)
         complaints = _loaded(self._store.complaints(vehicle_id), "complaints")
@@ -357,7 +357,7 @@ class Tools:
         )
 
     def lookup_trouble_code(self, code: str) -> ToolResult:
-        """Look up a code from a code reader, such as P0420: its meaning, causes and symptoms.
+        """Look up a code from a code reader, such as P0500: its meaning, causes and symptoms.
 
         If the code isn't found, say so and never explain it from memory: makers give codes of
         their own different meanings.
@@ -366,7 +366,7 @@ class Tools:
         if not CODE_PATTERN.fullmatch(wanted):
             raise ToolError(
                 f"{code!r} isn't a trouble code. One is a letter (P, B, C or U) and four more "
-                "characters, such as P0420. Look up one code at a time."
+                "characters, such as P0500. Look up one code at a time."
             )
         found = self._store.trouble_code(wanted)
         if found is None:
