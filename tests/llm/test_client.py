@@ -110,3 +110,14 @@ def test_a_model_must_be_chosen():
         OpenAIChat.from_settings(Settings())
     model = OpenAIChat.from_settings(Settings(llm_model="qwen3:14b", llm_reasoning="low"))
     assert (model.model, model.reasoning) == ("qwen3:14b", "low")
+
+
+def test_the_judge_is_set_up_from_its_own_settings():
+    with pytest.raises(ConfigError, match="JUDGE_MODEL"):
+        OpenAIChat.judge_from_settings(Settings(llm_model="qwen3:14b"))
+
+    settings = Settings(
+        llm_model="qwen3:14b", llm_reasoning="low", judge_model="gemma3:27b", judge_base_url="u"
+    )
+    judge = OpenAIChat.judge_from_settings(settings)
+    assert (judge.model, judge._base_url, judge.reasoning) == ("gemma3:27b", "u", "none")

@@ -44,6 +44,10 @@ class Settings:
     # How long the model thinks first: one of REASONING. Thinking took a local model 50 seconds
     # for a lookup that took 3 without. "default" doesn't send the setting.
     llm_reasoning: str = "none"
+    # The model that judges answers in `pitstop-eval --suite answers`. It shouldn't be the one
+    # that writes them.
+    judge_base_url: str = OLLAMA_URL
+    judge_model: str | None = None
     vision_base_url: str = OLLAMA_URL
     vision_model: str | None = None
     demo_max_questions: int = 20
@@ -103,6 +107,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         llm_model=get("LLM_MODEL"),
         llm_api_key=get("LLM_API_KEY"),
         llm_reasoning=_choice("LLM_REASONING", get("LLM_REASONING"), defaults.llm_reasoning),
+        judge_base_url=get("JUDGE_BASE_URL") or defaults.judge_base_url,
+        judge_model=get("JUDGE_MODEL"),
         vision_base_url=get("VISION_BASE_URL") or defaults.vision_base_url,
         vision_model=get("VISION_MODEL"),
         demo_max_questions=_number(

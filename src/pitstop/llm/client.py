@@ -52,6 +52,11 @@ class ChatModel(Protocol):
         ...
 
 
+def _client(base_url: str, api_key: str | None = None) -> openai.OpenAI:
+    # Ollama has no keys, but the package insists on one.
+    return openai.OpenAI(base_url=base_url, api_key=api_key or "not-needed", timeout=TIMEOUT)
+
+
 class OpenAIChat:
     """A model behind an OpenAI-style API.
 
@@ -69,15 +74,15 @@ class OpenAIChat:
 
     @classmethod
     def from_settings(cls, settings: Settings) -> OpenAIChat:
-        """Raises ConfigError if no model is chosen."""
-        client = openai.OpenAI(
-            base_url=settings.llm_base_url,
-            api_key=settings.llm_api_key or "not-needed",  # Ollama has no keys
-            timeout=TIMEOUT,
-        )
-        return cls(
-            client, settings.require("llm_model"), settings.llm_base_url, settings.llm_reasoning
-        )
+        """The model that answers. Raises ConfigError if none is chosen."""
+        model, url = settings.require("llm_model"), settings.llm_base_url
+        return cls(_client(url, settings.llm_api_key), model, url, settings.llm_reasoning)
+
+    @classmethod
+    def judge_from_settings(cls, settings: Settings) -> OpenAIChat:
+        """The model that judges answers. Raises ConfigError if none is chosen."""
+        model, url = settings.require("judge_model"), settings.judge_base_url
+        return cls(_client(url), model, url)
 
     def reply(self, messages: Sequence[dict[str, Any]], tools: Sequence[dict[str, Any]]) -> Reply:
         options: dict[str, Any] = {"max_tokens": MAX_TOKENS}
@@ -117,8 +122,8 @@ class OpenAIChat:
             return f"Can't reach a model at {self._base_url}. If it's Ollama, is it running?"
         if isinstance(exc, openai.NotFoundError):
             return (
-                f"There is no model {self.model!r} at {self._base_url}. Check LLM_MODEL. With "
-                f"Ollama, `ollama list` shows the ones you have."
+                f"There is no model {self.model!r} at {self._base_url}. Check LLM_MODEL, or "
+                f"JUDGE_MODEL for the judge. With Ollama, `ollama list` shows the ones you have."
             )
         if isinstance(exc, openai.RateLimitError):
             return "The model has had too many questions for now. Wait a minute and try again."

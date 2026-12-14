@@ -170,6 +170,25 @@ uv run pitstop-eval --suite retrieval --questions practice
 They have their own baseline, so when you accept a change, run both commands with
 `--save-baseline`.
 
+## Testing answers
+
+The answers suite has the model answer every question, and then has a second model judge the
+answers: do they say the key facts, do they decline when Pitstop doesn't have the answer, and is
+everything they claim in the text the model had read? Set `JUDGE_MODEL` in `.env` to a model other
+than the one that answers, such as `gemma3:27b` (a 17 GB download).
+
+```bash
+uv run --env-file .env pitstop-eval --suite answers --questions practice --only crv-p01,crv-p02
+```
+
+Leave out `--only` to run the whole set, at about a minute and a half per question. The laptop is
+slow to use meanwhile. Each run is saved in `evals/runs/`. To judge its answers again, for
+instance after a change to the judge's instructions in `evals/judge.md`, add
+`--answers-from evals/runs/<the run's folder>`.
+
+The judge is a model too, and makes mistakes. The report shows every answer it marked down with
+its reason, so you can check them.
+
 ## Settings
 
 Commands that need settings read them from environment variables. To load `.env`:
