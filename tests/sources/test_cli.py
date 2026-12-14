@@ -1,58 +1,15 @@
 import io
-import zipfile
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from pitstop.sources import cli, obdex
+from pitstop.sources import cli
 from pitstop.vehicles import load_vehicles
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VEHICLES_FILE = REPO_ROOT / "vehicles.yaml"
-OBDEX_SAMPLE = REPO_ROOT / "tests" / "fixtures" / "obdex" / "sample.yaml"
 TODAY = date(2026, 12, 5)
-
-
-def tsb_zip(nhtsa_id: str) -> bytes:
-    row = [nhtsa_id, "", "20211102", "A21-081", "20211026", "", "Other", "HONDA", "CR-V", "2022",
-           "ELECTRICAL SYSTEM", "", "", "Summary text."]  # fmt: skip
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("TSBS.txt", "\t".join(row) + "\r\n")
-    return buffer.getvalue()
-
-
-@pytest.fixture
-def crv_routes(load_fixture):
-    """Every URL a CR-V fetch calls, answered with saved real responses."""
-    epa_options = {
-        "CR-V AWD": load_fixture("fueleconomy/options_crv_awd.json"),
-        "CR-V FWD": load_fixture("fueleconomy/options_crv_fwd.json"),
-    }
-    obdex_prefix = f"/foerbsnavi/OBDex/{obdex.OBDEX_COMMIT}/data/generic/"
-    routes = {
-        "/api/vehicles/DecodeVinValues/5J6RW2H8*NA": load_fixture("vpic/decode_crv_partial.json"),
-        "/products/vehicle/models": load_fixture("nhtsa/models_honda_2022.json"),
-        "/recalls/recallsByVehicle": load_fixture("nhtsa/recalls_crv.json"),
-        "/complaints/complaintsByVehicle": load_fixture("nhtsa/complaints_crv.json"),
-        "/SafetyRatings/modelyear/2022/make/HONDA/model/CR-V": load_fixture(
-            "nhtsa/ratings_list_crv.json"
-        ),
-        "/SafetyRatings/VehicleId/16485": load_fixture("nhtsa/rating_16485.json"),
-        "/SafetyRatings/VehicleId/16479": load_fixture("nhtsa/rating_16479.json"),
-        "/ws/rest/vehicle/menu/options": lambda request: epa_options.get(
-            request.url.params["model"]
-        ),
-        "/ws/rest/vehicle/44434": load_fixture("fueleconomy/vehicle_44434.json"),
-        "/ws/rest/vehicle/44432": load_fixture("fueleconomy/vehicle_44432.json"),
-        "/odi/ffdd/tsbs/TSBS_RECEIVED_2020-2024.zip": tsb_zip("1"),
-        "/odi/ffdd/tsbs/TSBS_RECEIVED_2025-2026.zip": tsb_zip("2"),
-    }
-    for name in obdex.FILES:
-        routes[obdex_prefix + name] = b"[]\n"
-    routes[obdex_prefix + "P0xxx_enriched.yaml"] = OBDEX_SAMPLE.read_bytes()
-    return routes
 
 
 @pytest.fixture
@@ -123,7 +80,20 @@ def test_a_sample_vin_that_decodes_to_another_vehicle_fails(run, crv_routes, loa
     code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
 
     assert code == 1
-    assert "decodes as 2022 HONDA HR-V, but vehicles.yaml expects 2022 HONDA CR-V" in output
+    assert "decodes as 2022 HONDA HR-V (gas), but" in output
+    assert "vehicles.yaml expects 2022 HONDA CR-V (gas)" in output
+
+
+def test_a_sample_vin_of_the_hybrid_fails_for_a_gas_manual(run, crv_routes, load_fixture):
+    """vPIC calls both a CR-V, but the hybrid has its own manual."""
+    crv_routes["/api/vehicles/DecodeVinValues/5J6RW2H8*NA"] = load_fixture(
+        "vpic/decode_crv_hybrid.json"
+    )
+
+    code, output, _ = run(crv_routes, "--vehicles", "2022-honda-cr-v")
+
+    assert code == 1
+    assert "decodes as 2022 HONDA CR-V (hybrid), but" in output
 
 
 def test_unknown_vehicle_id_is_a_usage_error(run, crv_routes, capsys):

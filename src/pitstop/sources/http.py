@@ -78,6 +78,8 @@ class _Retryable(Exception):
 class HttpClient:
     """GET requests with caching, per-host throttling and retries.
 
+    With `offline`, only the cache is read. Anything that isn't in it is a 404.
+
     `transport`, `sleep`, `clock` and `today` exist for tests: they let a test fake the API,
     check waits without really waiting, and fix the retrieval date.
     """
@@ -90,6 +92,7 @@ class HttpClient:
         max_retries: int = 3,
         backoff_base: float = 1.0,
         timeout: float = 30.0,
+        offline: bool = False,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
@@ -99,6 +102,7 @@ class HttpClient:
         self.min_interval = min_interval
         self.max_retries = max_retries
         self.backoff_base = backoff_base
+        self._offline = offline
         self._sleep = sleep
         self._clock = clock
         self._today = today
@@ -216,6 +220,8 @@ class HttpClient:
 
     def _send(self, url: str, attempt: Callable[[], T]) -> T:
         """Run `attempt`, throttled per host, retrying failures marked as retryable."""
+        if self._offline:
+            raise FetchError(f"{url} hasn't been downloaded to {self.cache_dir}", status_code=404)
         host = urlsplit(url).hostname or ""
         for attempt_number in range(self.max_retries + 1):
             self._wait_for_turn(host)

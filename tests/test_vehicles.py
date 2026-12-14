@@ -12,6 +12,7 @@ VALID = """
   year: 2022
   make: Honda
   model: CR-V
+  power: [gas]
   sample_vin: 5J6RW2H8*NA
   source_names:
     nhtsa: {make: HONDA, model: CR-V}
@@ -36,6 +37,7 @@ def test_valid_file_loads(tmp_path):
     assert crv.year == 2022
     assert crv.source_names.nhtsa_model == "CR-V"
     assert crv.source_names.epa_models == ("CR-V AWD", "CR-V FWD")
+    assert crv.power == ("gas",)
     assert crv.manual.format == "pdf_single"
     assert crv.manual.files == ("honda-2022-cr-v/owners-manual.pdf",)
     assert crv.manual.source_url is None
@@ -150,4 +152,12 @@ def test_a_bare_page_number_needs_a_one_file_manual(tmp_path):
     )
 
     with pytest.raises(VehicleConfigError, match="'manual.skip_pages' entry 12"):
+        load_vehicles(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("power", ["", "  power: []\n", "  power: gas\n", "  power: [petrol]\n"])
+def test_what_the_manual_covers_must_be_stated(tmp_path, power):
+    text = VALID.replace("  power: [gas]\n", power)
+
+    with pytest.raises(VehicleConfigError, match="'power' must list what the manual covers"):
         load_vehicles(write(tmp_path, text))

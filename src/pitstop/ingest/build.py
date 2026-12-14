@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, replace
 
+from pitstop.core.car_data import CarData
 from pitstop.core.embedding import Embedder
 from pitstop.core.models import Chunk, Document, Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
@@ -27,8 +28,11 @@ def store_manual(
     descriptions: Mapping[str, Description],
     store: SqliteStore,
     embedder: Embedder,
+    car_data: CarData | None = None,
 ) -> list[Figure]:
     """Embed a manual's chunks and store them, replacing what was stored for the vehicle.
+
+    `car_data`, its recalls and so on, is stored with them.
 
     Its pictures are stored too, with the descriptions that someone has checked, and returned.
     They are saved first and old ones deleted last, so the database never points to a
@@ -62,6 +66,7 @@ def store_manual(
             year=vehicle.year,
             make=vehicle.make,
             model=vehicle.model,
+            power=vehicle.power,
             source_names=asdict(vehicle.source_names),
         ),
         [document],
@@ -69,6 +74,7 @@ def store_manual(
         embeddings,
         figures,
         figure_embeddings,
+        car_data,
     )
     folder.remove_unused(store.figure_ids())
     return figures

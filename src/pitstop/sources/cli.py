@@ -25,9 +25,10 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from pitstop.config import ConfigError, Settings, load_settings
+from pitstop.core.car_data import Snapshot
+from pitstop.core.vin import InvalidVinError
 from pitstop.sources import fueleconomy, nhtsa, obdex, tsb_files, vpic
 from pitstop.sources.http import FetchError, HttpClient
-from pitstop.sources.snapshot import Snapshot
 from pitstop.vehicles import VehicleConfig, VehicleConfigError, load_vehicles, select_vehicles
 
 logger = logging.getLogger(__name__)
@@ -164,16 +165,19 @@ def _check_sample_vin(http: HttpClient, vehicle: VehicleConfig, refresh: bool) -
     source = "vPIC sample VIN"
     try:
         decoded = vpic.decode_vin(http, vehicle.sample_vin, vehicle.year, refresh=refresh)
-    except vpic.InvalidVinError as exc:
+    except InvalidVinError as exc:
         return SourceResult(source, error=str(exc))
     if not decoded.is_clean:
         return SourceResult(
             source, error=f"vPIC can't decode {vehicle.sample_vin} cleanly: {decoded.error_text}"
         )
+    names = vehicle.source_names
     found = f"{decoded.year} {decoded.make} {decoded.model}"
-    if not decoded.matches(vehicle.source_names, vehicle.year):
+    right_car = decoded.matches(vehicle.year, names.vpic_make, names.vpic_model)
+    if not right_car or decoded.power not in vehicle.power:
+        found += f" ({decoded.power})"
         expected = (
-            f"{vehicle.year} {vehicle.source_names.vpic_make} {vehicle.source_names.vpic_model}"
+            f"{vehicle.year} {names.vpic_make} {names.vpic_model} ({' or '.join(vehicle.power)})"
         )
         return SourceResult(
             source,

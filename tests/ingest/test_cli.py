@@ -1,22 +1,27 @@
 import io
+from datetime import date
 from textwrap import dedent
 
 import PIL.Image
 import pymupdf
 import pytest
+from conftest import FAKE_TODAY
 from fakes import FakeEmbedder
 from pdf_builder import Image, Text, build_pdf, manual_page
 
 from pitstop.config import Settings
 from pitstop.core.models import Figure, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
+from pitstop.ingest.car_data import load_car_data, load_trouble_codes
 from pitstop.ingest.cli import main
+from pitstop.vehicles import load_vehicles
 
 VEHICLES = """
 - vehicle_id: 2022-honda-cr-v
   year: 2022
   make: Honda
   model: CR-V
+  power: [gas, diesel]
   sample_vin: 5J6RW2H8*NA
   source_names:
     nhtsa: {make: HONDA, model: CR-V}
@@ -30,8 +35,8 @@ VEHICLES = """
 
 
 @pytest.fixture
-def settings(tmp_path) -> Settings:
-    """A data folder holding one small manual, and a vehicles file pointing at it."""
+def settings(tmp_path, fake_http, crv_routes) -> Settings:
+    """A data folder with one small manual and the car's data, and a vehicles file."""
     folder = tmp_path / "data" / "manuals" / "honda-2022-cr-v"
     folder.mkdir(parents=True)
     body = "Check the tire pressure once a month when the tires are cold."
@@ -41,6 +46,12 @@ def settings(tmp_path) -> Settings:
     )
     vehicles = tmp_path / "vehicles.yaml"
     vehicles.write_text(dedent(VEHICLES))
+    # Saved the way `pitstop-fetch` does it. `build` then reads it back without going online.
+    http, _ = fake_http(crv_routes)
+    [vehicle] = load_vehicles(vehicles)
+    load_car_data(http, vehicle, today=lambda: FAKE_TODAY)
+    load_trouble_codes(http)
+    http.cache_dir.rename(tmp_path / "data" / "raw")
     return Settings(data_dir=tmp_path / "data", vehicles_file=vehicles)
 
 
@@ -146,13 +157,14 @@ def test_figures_warns_when_warning_lights_may_be_missing(settings):
     assert "WARNING: no warning lights were found" in out.getvalue()
 
 
-def build(settings, embedder, out=None) -> int:
+def build(settings, embedder, out=None, today=FAKE_TODAY) -> int:
     return main(
         ["build"],
         settings=settings,
         out=out or io.StringIO(),
         make_counter=lambda: lambda text: len(text.split()),
         embedder=embedder,
+        today=lambda: today,
     )
 
 
@@ -172,6 +184,41 @@ def test_build_stores_the_manual_and_can_be_run_again(settings):
     assert result.chunk.source_file == "honda-2022-cr-v/owners-manual.pdf"
     # What's embedded starts with the heading path.
     assert embedder.texts[0].startswith(result.chunk.heading_path)
+
+
+def test_build_stores_the_cars_data(settings):
+    out = io.StringIO()
+
+    assert build(settings, FakeEmbedder(), out) == 0
+
+    assert "all vehicles: 2 trouble codes" in out.getvalue()
+    assert (
+        "2022-honda-cr-v: 3 recalls, 4 complaints, 2 service bulletins, 2 safety ratings and "
+        "1 EPA variants, retrieved 2026-12-05"
+    ) in out.getvalue()
+    with SqliteStore.open(settings.db_path) as store:
+        assert len(store.recalls("2022-honda-cr-v")) == 3
+        assert store.trouble_code("P0420").title
+        assert store.get_vehicle("2022-honda-cr-v").power == ("gas", "diesel")
+
+
+@pytest.mark.parametrize(
+    "missing", ["nhtsa/recalls*", "tsb/*2020*", "fueleconomy/4443*", "obdex/*P0*"]
+)
+def test_build_without_all_the_data_fails_before_the_slow_work(settings, capsys, missing):
+    """Left out, a car with recalls would look like one nobody has checked."""
+    for path in (settings.data_dir / "raw").glob(missing):
+        path.unlink()
+    embedder = FakeEmbedder()
+
+    with pytest.raises(SystemExit):
+        build(settings, embedder)
+
+    error = capsys.readouterr().err
+    assert "hasn't been downloaded" in error
+    assert "Run `pitstop-fetch" in error
+    assert embedder.texts == []
+    assert not settings.db_path.exists()
 
 
 def test_build_stores_the_pictures_and_drops_old_ones(settings):
@@ -297,3 +344,19 @@ def test_a_mistake_in_the_descriptions_stops_the_build_early(settings, capsys):
 
     assert "honda.yaml entry 1" in capsys.readouterr().err
     assert embedder.texts == []
+
+
+def test_a_build_in_a_new_year_still_finds_last_years_bulletins(settings):
+    """NHTSA's newest file is named after the year, so in January its name changes."""
+    assert build(settings, FakeEmbedder(), today=date(2027, 1, 2)) == 0
+
+    with SqliteStore.open(settings.db_path) as store:
+        assert len(store.tsbs("2022-honda-cr-v")) == 2
+
+
+def test_a_build_asks_for_bulletin_files_that_came_out_since(settings, capsys):
+    """By 2032 there are newer files, and the bulletins in them would be missing."""
+    with pytest.raises(SystemExit):
+        build(settings, FakeEmbedder(), today=date(2032, 1, 2))
+
+    assert "TSBS_RECEIVED_2025-2029.zip hasn't been downloaded" in capsys.readouterr().err

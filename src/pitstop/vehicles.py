@@ -15,6 +15,8 @@ from typing import Any
 
 import yaml
 
+from pitstop.core.vin import POWER_TYPES
+
 VEHICLE_ID_PATTERN = re.compile(r"^\d{4}-[a-z0-9]+(-[a-z0-9]+)*$")
 MANUAL_FORMATS = ("pdf_single", "pdf_multi", "html")
 
@@ -56,6 +58,7 @@ class VehicleConfig:
     year: int
     make: str
     model: str
+    power: tuple[str, ...]  # what the manual covers, from POWER_TYPES; often not the hybrid
     sample_vin: str
     source_names: SourceNames
     manual: ManualConfig
@@ -126,6 +129,7 @@ def _parse_vehicle(entry: object, index: int) -> VehicleConfig:
         year=year,
         make=_text(entry, "make", where),
         model=_text(entry, "model", where),
+        power=_power(entry.get("power"), where),
         sample_vin=_text(entry, "sample_vin", where),
         source_names=SourceNames(
             nhtsa_make=_text(nhtsa, "make", f"{where}: 'source_names.nhtsa'"),
@@ -137,6 +141,15 @@ def _parse_vehicle(entry: object, index: int) -> VehicleConfig:
         ),
         manual=_parse_manual(entry.get("manual"), where),
     )
+
+
+def _power(value: object, where: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not value or not all(kind in POWER_TYPES for kind in value):
+        raise VehicleConfigError(
+            f"{where}: 'power' must list what the manual covers, such as [gas]. "
+            f"Choose from: {', '.join(POWER_TYPES)}"
+        )
+    return tuple(value)
 
 
 def _parse_manual(value: object, where: str) -> ManualConfig:

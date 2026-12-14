@@ -15,7 +15,9 @@ EMBEDDER = FakeEmbedder()
 
 def vehicle(vehicle_id: str = CRV) -> Vehicle:
     year, make, model = vehicle_id.split("-", 2)
-    return Vehicle(vehicle_id, int(year), make, model, {"epa_models": ["CR-V AWD"]})
+    return Vehicle(
+        vehicle_id, int(year), make, model, {"epa_models": ["CR-V AWD"]}, ("gas", "hybrid")
+    )
 
 
 def chunk(number: int, text: str, vehicle_id: str = CRV, **changes) -> Chunk:

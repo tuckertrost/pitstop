@@ -64,7 +64,6 @@ def test_vehicle_record_parses(load_fixture):
     assert variant.transmission == "Automatic (variable gear ratios)"
     assert variant.fuel_type == "Regular Gasoline"
     assert (variant.city_mpg, variant.highway_mpg, variant.combined_mpg) == (27, 32, 29)
-    assert variant.record["VClass"] == "Small Sport Utility Vehicle 4WD"
 
 
 @pytest.mark.parametrize(

@@ -338,3 +338,21 @@ def test_bad_file_already_in_the_cache_is_downloaded_again(tmp_path):
 
     assert zipfile.is_zipfile(result.path)
     assert len(api.requests) == 1
+
+
+def test_offline_reads_the_cache_and_nothing_else(fake_http):
+    http, api = fake_http({"/a": {"x": 1}, "/f.zip": b"file"})
+    http.get_json("nhtsa", "https://api.test/a")
+    http.download("tsb", "https://api.test/f.zip", "f.zip")
+    asked = len(api.requests)
+
+    with HttpClient(http.cache_dir, transport=httpx.MockTransport(api), offline=True) as offline:
+        assert offline.get_json("nhtsa", "https://api.test/a").body == {"x": 1}
+        assert offline.download("tsb", "https://api.test/f.zip", "f.zip").path.exists()
+        with pytest.raises(FetchError, match="hasn't been downloaded") as missing:
+            offline.get_json("nhtsa", "https://api.test/b")
+        with pytest.raises(FetchError, match="hasn't been downloaded"):
+            offline.download("tsb", "https://api.test/g.zip", "g.zip")
+
+    assert missing.value.status_code == 404
+    assert len(api.requests) == asked

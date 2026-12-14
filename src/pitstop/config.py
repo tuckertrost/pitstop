@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OLLAMA_URL = "http://localhost:11434/v1"
+REASONING = ("none", "low", "medium", "high", "default")
 PROJECT_ROOT = Path(__file__).resolve().parents[2]  # src/pitstop/config.py -> project root
 
 
@@ -40,6 +41,14 @@ class Settings:
     llm_base_url: str = OLLAMA_URL
     llm_model: str | None = None
     llm_api_key: str | None = None
+    # How long the model thinks first: one of REASONING. Thinking took a local model 50 seconds
+    # for a lookup that took 3 without. "default" doesn't send the setting.
+    llm_reasoning: str = "none"
+    # The model that judges answers in `pitstop-eval --suite answers`. It shouldn't be the one
+    # that writes them.
+    judge_base_url: str = OLLAMA_URL
+    judge_model: str | None = None
+    judge_api_key: str | None = None
     vision_base_url: str = OLLAMA_URL
     vision_model: str | None = None
     demo_max_questions: int = 20
@@ -98,6 +107,10 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         llm_base_url=get("LLM_BASE_URL") or defaults.llm_base_url,
         llm_model=get("LLM_MODEL"),
         llm_api_key=get("LLM_API_KEY"),
+        llm_reasoning=_choice("LLM_REASONING", get("LLM_REASONING"), defaults.llm_reasoning),
+        judge_base_url=get("JUDGE_BASE_URL") or defaults.judge_base_url,
+        judge_model=get("JUDGE_MODEL"),
+        judge_api_key=get("JUDGE_API_KEY"),
         vision_base_url=get("VISION_BASE_URL") or defaults.vision_base_url,
         vision_model=get("VISION_MODEL"),
         demo_max_questions=_number(
@@ -113,6 +126,13 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
             "FETCH_TIMEOUT", get("FETCH_TIMEOUT"), defaults.fetch_timeout, float, 1
         ),
     )
+
+
+def _choice(name: str, raw: str | None, default: str) -> str:
+    value = (raw or default).lower()
+    if value not in REASONING:
+        raise ConfigError(f"{name} must be one of {', '.join(REASONING)}, got {raw!r}.")
+    return value
 
 
 def _path(raw: str | None, default: Path) -> Path:

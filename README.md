@@ -30,7 +30,8 @@ uv run pitstop-fetch --vehicles all --refresh     # download again, ignoring the
 
 Fetches recalls, complaints, safety ratings, fuel economy, TSBs and OBD-II trouble codes for
 the vehicles in `vehicles.yaml`, and caches the raw responses under `data/raw/` (not in Git).
-Later runs read the cache.
+Later runs read the cache. `pitstop-ingest build` (below) stores this data in the database, so run
+`pitstop-fetch` first.
 
 ## Manuals
 
@@ -71,11 +72,11 @@ To look through the pictures in the manual, open the page this writes to
 uv run pitstop-ingest figures --vehicles 2022-honda-cr-v
 ```
 
-To build the database, `data/pitstop.db`, run `build`. It does both steps above, then turns
-each chunk into an embedding and stores it. The manual's drawings and warning-light symbols are
-cut out and saved as small files in `data/figures/`, each linked to the text it belongs to. It
-takes about a minute and a half, and the first run downloads the embedding model (about 65 MB)
-to `data/models`. Running it again replaces that vehicle's data:
+To build the database, `data/pitstop.db`, run `build`. It stores the fetched data, does both
+steps above, then turns each chunk into an embedding and stores it. The manual's drawings and
+warning-light symbols are cut out and saved as small files in `data/figures/`, each linked to
+the text it belongs to. It takes about a minute and a half, and the first run downloads the
+embedding model (about 65 MB) to `data/models`. Running it again replaces that vehicle's data:
 
 ```bash
 uv run pitstop-ingest build --vehicles 2022-honda-cr-v
@@ -107,11 +108,44 @@ If the cleaning report lists unrecognised symbols, look them up on the page and 
 Reading manuals needs PyMuPDF, which `uv sync` installs as part of the `ingest` group.
 PyMuPDF is AGPL-licensed, so the deployed apps leave it out (`uv sync --no-default-groups`).
 
+## Asking questions
+
+Answers are written by a language model. By default that's one on your own computer, in
+[Ollama](https://ollama.com). Set `LLM_MODEL` in `.env` to one that can call tools, such as
+`qwen3:14b` (about 9 GB to download, 14 GB of memory to run). Then ask about a car:
+
+```bash
+uv run --env-file .env pitstop-chat 2022-honda-cr-v "How do I reset the tire pressure light?"
+```
+
+Leave the question out to have a conversation. An answer takes 10 to 75 seconds on a laptop. You
+see each lookup as the model makes it, and under the answer the pages and records it read. If the
+answer cites a page the model didn't read, there's a warning. Check anything that matters on the
+page it cites: the model can still get things wrong.
+
+## Looking things up
+
+The model answers with lookups such as `get_recalls` and `search_manual`. Run one by hand to see
+exactly what the model sees:
+
+```bash
+uv run pitstop-tool get_recalls 2022-honda-cr-v
+```
+
+```bash
+uv run pitstop-tool get_known_issues 2022-honda-cr-v --problem "oil leak"
+```
+
+`uv run pitstop-tool --help` lists them all. They read the database, so they work offline, except
+`identify_vehicle` with a VIN. It asks a government service what kind of car it is, and leaves out
+the serial number, so nobody can tell which car you asked about.
+
 ## Testing search
 
 `evals/gold/` holds questions with known answers for each vehicle. Once the database is built,
 this searches for every question and reports how often the right page and passage come back in
-the top five. It takes a few seconds:
+the top five. Questions about recalls, specs and trouble codes are skipped: their answers aren't in
+the manual. It takes a few seconds:
 
 ```bash
 uv run pitstop-eval --suite retrieval
@@ -135,6 +169,30 @@ uv run pitstop-eval --suite retrieval --questions practice
 
 They have their own baseline, so when you accept a change, run both commands with
 `--save-baseline`.
+
+## Testing answers
+
+The answers suite has the model answer every question, and then has a second model judge the
+answers: do they say the key facts, do they decline when Pitstop doesn't have the answer, and is
+everything they claim in the text the model had read? Set `JUDGE_MODEL` in `.env` to a model other
+than the one that answers, such as `gemma3:27b` (a 17 GB download).
+
+```bash
+uv run --env-file .env pitstop-eval --suite answers --questions practice --only crv-p01,crv-p02
+```
+
+Leave out `--only` to run the whole set, at about a minute and a half per question. The laptop is
+slow to use meanwhile. Each run is saved in `evals/runs/`. To judge its answers again, for
+instance after a change to the judge's instructions in `evals/judge.md`, add
+`--answers-from evals/runs/<the run's folder>`.
+
+On the 40 gold questions, run once at the end of M5 with `qwen3:14b`, the judge called 17 answers
+right. A right answer says every key fact and claims nothing the model hadn't read. All 6
+questions without an answer were declined. Most wrong answers came from search: the right passage
+wasn't among the 10 the model reads.
+
+The judge is a model too, and makes mistakes. The report shows every answer it marked down with
+its reason, so you can check them.
 
 ## Settings
 

@@ -16,8 +16,9 @@ report to `{DATA_DIR}/reports/{vehicle_id}-cleaning.md`.
 `{DATA_DIR}/reports/{vehicle_id}-figures.html`, to look through. Nothing is stored.
 `build` cleans and splits the manual, then embeds the chunks and stores them in
 `{DATA_DIR}/pitstop.db`, replacing what was there for that vehicle. Its pictures go in the
-`figures` folder beside it. The embedding model is downloaded to `{DATA_DIR}/models` the first
-time.
+`figures` folder beside it. It also stores the recalls, complaints, service bulletins, safety
+ratings, MPG and trouble codes that `pitstop-fetch` downloaded; run that first. The embedding
+model is downloaded to `{DATA_DIR}/models` the first time.
 `describe` asks a vision model what the warning lights and messages in the database look like.
 It adds its drafts to `descriptions/{brand}.yaml`, beside vehicles.yaml, and shows them in
 `{DATA_DIR}/reports/{vehicle_id}-descriptions.html`. Check and correct them, then `build` again.
@@ -32,10 +33,12 @@ import argparse
 import sys
 from collections.abc import Callable, Sequence
 from contextlib import nullcontext
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 from pitstop.config import ConfigError, Settings, load_settings
+from pitstop.core.car_data import CarData
 from pitstop.core.embedding import Embedder, FastEmbedder
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.core.store import StoreError
@@ -54,10 +57,12 @@ def main(
     make_counter: Callable[[], Callable[[str], int]] | None = None,
     embedder: Embedder | None = None,
     vision: Describe | None = None,
+    today: Callable[[], date] = date.today,
 ) -> int:
     """Entry point for `pitstop-ingest`. Returns the exit code.
 
-    Tests pass their own `make_counter`, `embedder` and `vision`, so they need no model.
+    Tests pass their own `make_counter`, `embedder` and `vision`, so they need no model, and a
+    fixed `today`.
     """
     out = out or sys.stdout
     parser = argparse.ArgumentParser(prog="pitstop-ingest", description=__doc__.split("\n")[0])
@@ -81,6 +86,7 @@ def main(
     args = parser.parse_args(argv)
 
     try:
+        from pitstop.ingest.car_data import MissingDataError
         from pitstop.ingest.descriptions import DescriptionError
         from pitstop.ingest.loaders import ManualLoadError
     except ImportError as exc:
@@ -94,9 +100,9 @@ def main(
         if args.command == "describe":
             return _describe(selected, descriptions_dir, settings, out, vision)
         return _ingest(
-            args.command, selected, descriptions_dir, settings, out, make_counter, embedder
+            args.command, selected, descriptions_dir, settings, out, make_counter, embedder, today
         )
-    except (ConfigError, DescriptionError, ManualLoadError, StoreError) as exc:
+    except (ConfigError, DescriptionError, ManualLoadError, MissingDataError, StoreError) as exc:
         parser.error(str(exc))
 
 
@@ -177,8 +183,10 @@ def _ingest(
     out: TextIO,
     make_counter: Callable[[], Callable[[str], int]] | None,
     embedder: Embedder | None,
+    today: Callable[[], date],
 ) -> int:
     from pitstop.ingest.build import store_manual
+    from pitstop.ingest.car_data import load_car_data, load_trouble_codes, saved_downloads
     from pitstop.ingest.chunk_report import chunk_report
     from pitstop.ingest.chunking import bge_token_counter, chunk_sections
     from pitstop.ingest.cleaning_report import cleaning_report
@@ -193,12 +201,19 @@ def _ingest(
     reports_dir.mkdir(parents=True, exist_ok=True)
     count_tokens = (make_counter or bge_token_counter)() if command in ("chunks", "build") else None
     store: SqliteStore | None = None
+    car_data: dict[str, CarData] = {}
     if command == "build":
+        # Both read first, so missing data or a database it can't add to fails before the slow work.
+        with saved_downloads(settings.data_dir / "raw") as saved:
+            car_data = {v.vehicle_id: load_car_data(saved, v, today=today) for v in selected}
+            codes = load_trouble_codes(saved)
         embedder = embedder or FastEmbedder(settings.embed_model, settings.data_dir / "models")
-        # Opened first, so a database it can't add to fails before the slow work.
         store = SqliteStore.build(settings.db_path, embedder.info)
 
     with store or nullcontext():
+        if store:
+            store.replace_trouble_codes(codes)
+            out.write(f"all vehicles: {len(codes)} trouble codes\n")
         for vehicle in selected:
             # Read first, so a mistake in the file shows up before the slow work.
             descriptions = load_descriptions(
@@ -231,7 +246,10 @@ def _ingest(
             if store is None or embedder is None:
                 continue
             crops = crop_figures(result.pages, settings.data_dir / "manuals")
-            figures = store_manual(vehicle, result, found, crops, descriptions, store, embedder)
+            data = car_data[vehicle.vehicle_id]
+            figures = store_manual(
+                vehicle, result, found, crops, descriptions, store, embedder, data
+            )
             files = len({figure.figure_id for figure in figures})
             signs = to_describe(figures)
             described = sum(bool(figure.words or figure.looks) for figure in signs)
@@ -240,6 +258,10 @@ def _ingest(
                 f"with {len(figures)} pictures in {files} files\n"
                 f"{vehicle.vehicle_id}: {described} of {len(signs)} lights and messages have a "
                 "checked description\n"
+                f"{vehicle.vehicle_id}: {len(data.recalls)} recalls, {len(data.complaints)} "
+                f"complaints, {len(data.tsbs)} service bulletins, {len(data.safety_ratings)} "
+                f"safety ratings and {len(data.variants)} EPA variants, retrieved "
+                f"{data.recalls.retrieved_on}\n"
             )
             if lost := lost_descriptions(descriptions.values(), figures, vehicle.vehicle_id):
                 names = "; ".join(f"{entry.figure} ({entry.printed})" for entry in lost)

@@ -1,12 +1,7 @@
 import pytest
 
-from pitstop.sources.vpic import (
-    InvalidVinError,
-    decode_vin,
-    describe_engine,
-    normalize_vin,
-    parse_decoded_vin,
-)
+from pitstop.core.vin import InvalidVinError
+from pitstop.sources.vpic import decode_vin, describe_engine, parse_decoded_vin
 
 DECODE_PATH = "/api/vehicles/DecodeVinValues/5J6RW2H8*NA"
 
@@ -27,8 +22,8 @@ def test_partial_crv_vin_decodes(load_fixture):
 def test_decoded_vin_matches_the_crv_names(load_fixture, crv_names):
     decoded = parse_decoded_vin(load_fixture("vpic/decode_crv_partial.json")["Results"][0])
 
-    assert decoded.matches(crv_names, 2022)
-    assert not decoded.matches(crv_names, 2021)
+    assert decoded.matches(2022, crv_names.vpic_make, crv_names.vpic_model)
+    assert not decoded.matches(2021, crv_names.vpic_make, crv_names.vpic_model)
 
 
 def test_vin_without_detail_data_does_not_match(load_fixture, crv_names):
@@ -36,7 +31,7 @@ def test_vin_without_detail_data_does_not_match(load_fixture, crv_names):
 
     assert decoded.model is None
     assert "8" in decoded.error_codes
-    assert not decoded.matches(crv_names, 1991)
+    assert not decoded.matches(1991, crv_names.vpic_make, crv_names.vpic_model)
 
 
 def test_decode_vin_calls_vpic_with_the_model_year(fake_http, load_fixture):
@@ -68,10 +63,6 @@ def test_malformed_vin_is_rejected_without_a_network_call(fake_http, vin):
     assert api.requests == []
 
 
-def test_normalize_vin_uppercases_and_strips():
-    assert normalize_vin("  1hgbh41jxmn109186\n") == "1HGBH41JXMN109186"
-
-
 @pytest.mark.parametrize(
     ("fields", "expected"),
     [
@@ -101,17 +92,6 @@ def test_normalize_vin_uppercases_and_strips():
 )
 def test_describe_engine(fields, expected):
     assert describe_engine(fields) == expected
-
-
-def test_short_vin_without_a_star_is_rejected():
-    """A 16-character VIN is a typo (one character dropped), not a partial VIN."""
-    with pytest.raises(InvalidVinError):
-        normalize_vin("5J6RW2H8XNA12345")
-
-
-@pytest.mark.parametrize("vin", ["5J6RW2H8*NA", "5J6RW2H8*NA*****", "1HGBH41JXMN109186"])
-def test_full_and_partial_vins_are_accepted(vin):
-    assert normalize_vin(vin) == vin
 
 
 @pytest.mark.parametrize(

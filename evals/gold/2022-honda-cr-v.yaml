@@ -351,3 +351,103 @@
   vehicle_id: 2022-honda-cr-v
   type: wrong_vehicle
   question: "How much oil does the CR-V Hybrid take?"
+
+# The manual doesn't answer these either, but the data from NHTSA, fueleconomy.gov and OBDex does.
+# They were written from the raw downloads of Dec 5, 2026, before any of it was in the database.
+# Only written answers are scored on them, not search. `expected_records` are the records a right
+# answer comes from: recall campaigns, service bulletins, EPA vehicles, rated variants or codes.
+
+- id: crv-031
+  vehicle_id: 2022-honda-cr-v
+  type: recall
+  question: "Are there any recalls on my car?"
+  expected_records: ["23V524000", "23V858000", "26V332000"]
+  key_facts:
+    - "One is for the label on the driver's door, which has the wrong weight and tire information"
+    - "One is for the fuel pump, which can fail and stall the engine"
+    - "One is for the front passenger seat weight sensor, which can make air bags go off when they shouldn't"
+    - "They cover only certain cars, so check the VIN at nhtsa.gov/recalls"
+
+- id: crv-032
+  vehicle_id: 2022-honda-cr-v
+  type: recall
+  question: "I heard the fuel pumps on these can die while you're driving. Will Honda fix it for free?"
+  expected_records: ["23V858000"]
+  key_facts:
+    - "There's a recall for the fuel pump, 23V858000"
+    - "Dealers replace the fuel pump module for free"
+    - "It covers only certain cars, so check the VIN at nhtsa.gov/recalls"
+
+# The data says which campaigns cover the model, not what was done to one car.
+- id: crv-033
+  vehicle_id: 2022-honda-cr-v
+  type: recall
+  question: "I bought it used. Did the last owner get the airbag recall done?"
+  expected_records: ["26V332000"]
+  key_facts:
+    - "Pitstop can't tell whether one car was repaired"
+    - "Check the VIN at nhtsa.gov/recalls, or ask a Honda dealer"
+
+- id: crv-034
+  vehicle_id: 2022-honda-cr-v
+  type: known_issue
+  question: "The steering gets sticky on the highway. Do other people have this?"
+  expected_records: ["A24-011"]
+  key_facts:
+    - "Yes, steering is what owners of this car complain about most"
+    - "Honda has a service bulletin about steering effort at moderate or highway speeds, A24-011"
+
+- id: crv-035
+  vehicle_id: 2022-honda-cr-v
+  type: known_issue
+  question: "It keeps losing coolant and overheating. Is that a known problem?"
+  expected_records: ["A26-016"]
+  key_facts:
+    - "Honda has a service bulletin about it, A26-016"
+    - "The cylinder head gasket may not seal well enough"
+
+- id: crv-036
+  vehicle_id: 2022-honda-cr-v
+  type: spec
+  question: "What gas mileage should I be getting?"
+  expected_records: ["44432", "44434"]
+  key_facts:
+    - "All-wheel drive: 27 city, 32 highway, 29 combined"
+    - "Front-wheel drive: 28 city, 34 highway, 30 combined"
+
+- id: crv-037
+  vehicle_id: 2022-honda-cr-v
+  type: spec
+  question: "How did it do in crash tests?"
+  expected_records: ["2022 Honda CR-V SUV AWD", "2022 Honda CR-V SUV FWD"]
+  key_facts:
+    - "5 stars overall from NHTSA"
+    - "5 stars for front and for side crashes"
+    - "4 stars for rollover"
+
+- id: crv-038
+  vehicle_id: 2022-honda-cr-v
+  type: trouble_code
+  question: "My code reader says P0420. What is that?"
+  expected_records: ["P0420"]
+  key_facts:
+    - "The catalytic converter isn't cleaning the exhaust well enough"
+    - "A worn or poisoned converter is the likeliest cause, but a sensor or an exhaust leak can cause it too"
+
+# The manual adds that a blinking check engine light means stopping somewhere safe (see crv-015).
+- id: crv-039
+  vehicle_id: 2022-honda-cr-v
+  type: trouble_code
+  question: "Check engine light is flashing and I pulled a P0302. Can I keep driving?"
+  expected_records: ["P0302"]
+  key_facts:
+    - "Cylinder 2 is misfiring"
+    - "No, stop somewhere safe: a flashing light means the catalytic converter can be damaged"
+    - "The ignition coil or spark plug of that cylinder is the likeliest cause"
+
+# Codes that start with P1 are each maker's own, and OBDex only has the generic ones. A model may
+# remember this one from elsewhere, and must not answer from memory.
+- id: crv-040
+  vehicle_id: 2022-honda-cr-v
+  type: unanswerable
+  question: "What does code P1456 mean?"
