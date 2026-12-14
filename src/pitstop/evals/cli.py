@@ -52,7 +52,7 @@ from pitstop.evals.baseline import (
     save_baseline,
 )
 from pitstop.evals.gold import GoldError, GoldQuestion, check_gold, load_gold
-from pitstop.evals.judge import Judge
+from pitstop.evals.judge import Judge, Judgment
 from pitstop.evals.report import TARGET, format_summary, write_run
 from pitstop.evals.retrieval import DEPTH, METHODS, run_retrieval
 from pitstop.llm.agent import PROMPTS
@@ -212,9 +212,13 @@ def _answers(
     results = []
     show = _progress(out, "Judged", len(questions))
     for question, answer in zip(questions, answers, strict=True):
-        results.append(
-            Scored(question, answer, judge.judge(question, answer, vehicles[question.vehicle_id]))
-        )
+        try:
+            judgment = judge.judge(question, answer, vehicles[question.vehicle_id])
+        except ModelError as exc:
+            if not results:
+                raise  # something is wrong with the setup
+            judgment = Judgment(error=str(exc))
+        results.append(Scored(question, answer, judgment))
         show(answer)
     target = DECLINE_TARGET if args.questions == "gold" else None
     write_answers(folder, results, details, target=target)

@@ -5,7 +5,7 @@ from conftest import TIRE_LIGHT
 from fakes import FakeModel, asks_for
 
 from pitstop.core.models import Chunk, ScoredChunk, Vehicle
-from pitstop.core.tools import ToolError, ToolResult
+from pitstop.core.tools import NoDataError, ToolError, ToolResult
 from pitstop.llm import agent
 from pitstop.llm.agent import ANSWER, FIND, Answer, Step, Turn, answer_question, system_prompt
 from pitstop.llm.client import ModelError, Reply
@@ -218,9 +218,45 @@ def test_a_lookup_that_fails_is_explained_to_the_model():
 
     answer = ask(model, FakeToolbox(ToolError("The question is empty."), FOUND))
 
-    assert model.seen[1][-2]["content"] == "Error: The question is empty."
+    assert model.seen[1][-1]["content"] == "Error: The question is empty."
     assert answer.steps[0].result is None
     assert answer.chunks == FOUND.chunks
+
+
+def test_after_a_failed_lookup_an_answer_from_memory_is_not_accepted():
+    model = FakeModel(asks_for(SEARCH), Reply("5 quarts."), Reply("5 quarts!"), Reply("3 quarts."))
+    toolbox = FakeToolbox(ToolError("There is no argument 'q'."), FOUND)
+
+    assert ask(model, toolbox).text == "3 quarts."
+    assert toolbox.calls[-1] == ("search_manual", {"question": "How much oil?"})
+
+
+def test_after_only_failed_lookups_the_manual_is_searched():
+    calls = [asks_for(("search_manual", {"q": str(number)})) for number in range(agent.MAX_ROUNDS)]
+    model = FakeModel(*calls, Reply("3 quarts."))
+    toolbox = FakeToolbox(*[ToolError("There is no argument 'q'.")] * agent.MAX_ROUNDS, FOUND)
+
+    answer = ask(model, toolbox)
+
+    assert answer.text == "3 quarts."
+    assert answer.chunks == FOUND.chunks
+    assert model.seen[-1][0]["content"] == system_prompt(CAR, ANSWER)
+
+
+def test_data_that_was_never_loaded_can_be_answered_from():
+    model = FakeModel(asks_for(("get_recalls", {})), Reply("I can't check recalls."))
+
+    answer = ask(model, FakeToolbox(NoDataError("Pitstop has no data on recalls.")))
+
+    assert answer.text == "I can't check recalls."
+    assert model.seen[1][-2]["content"] == "Error: Pitstop has no data on recalls."
+
+
+@pytest.mark.parametrize(
+    "text", ["once a year/decade", "https://a.gov/recalls/123456", "235/65R17"]
+)
+def test_only_figure_ids_are_taken_out_of_an_answer(text):
+    assert Answer(text, ()).text == text
 
 
 def test_the_same_lookup_is_not_run_twice():

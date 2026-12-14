@@ -130,6 +130,15 @@ def test_the_answers_are_kept_if_the_judge_fails(run, evals_dir, capsys):
     assert "Right answers: 2 of 2" in run("--answers-from", folder, judge=grader())
 
 
+def test_one_failed_judgment_does_not_stop_the_run(run):
+    judge = FakeModel(SAID, SUPPORTED, ModelError("It took too long."))
+
+    out = run(model=writer(), judge=judge)
+
+    assert "Right answers: 1 of 2" in out
+    assert "**Not judged: crv-002 (It took too long.).**" in out
+
+
 def test_only_some_questions(run):
     text = run(
         "--only",

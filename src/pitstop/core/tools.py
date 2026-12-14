@@ -74,6 +74,10 @@ class ToolError(Exception):
     """A tool can't do what was asked. The message says why, and what to do instead."""
 
 
+class NoDataError(ToolError):
+    """The data that has the answer was never loaded. Calling the tool another way won't help."""
+
+
 @dataclass(frozen=True)
 class ToolResult:
     """What a tool found."""
@@ -465,7 +469,7 @@ def _known(value: object) -> object:
 
 def _loaded[T](snapshot: Snapshot[T] | None, what: str, instead: str = "") -> Snapshot[T]:
     if snapshot is None:
-        raise ToolError(
+        raise NoDataError(
             f"Pitstop has no data on {what} for this car. That doesn't mean there's nothing to "
             f"find. Tell the owner you can't check. {instead}".strip()
         )
@@ -532,9 +536,11 @@ def _words(text: str) -> list[str]:
 
 def _root(word: str) -> str:
     """A word without its usual endings, so "sticky" and "sticking" are both "stick"."""
-    for ending in ("ing", "ed", "es", "s", "y", "e"):
+    for ending in ("ies", "ing", "ed", "es", "s", "y", "e"):
         if word.endswith(ending) and len(word) - len(ending) >= 3 and not word.isdigit():
-            return word.removesuffix(ending)
+            root = word.removesuffix(ending)
+            doubled = len(root) > 3 and root[-1] == root[-2] and root[-1] not in "lsz"
+            return root[:-1] if doubled and ending in ("ing", "ed") else root  # "slipping"
     return word
 
 

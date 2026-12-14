@@ -126,7 +126,16 @@ def test_a_wrong_call_is_explained_to_the_model(toolbox, tools, name, arguments,
 
 
 @pytest.mark.parametrize(
-    "car", ["2021 Toyota RAV4", "2023 Honda CR-V", "2022 Honda CR-V Hybrid", "Honda Accord", "PHEV"]
+    "car",
+    [
+        "2021 Toyota RAV4",
+        "2023 Honda CR-V",
+        "2022 Honda CR-V Hybrid",
+        "Honda Accord",
+        "PHEV",
+        "2022 HR-V",
+        "CRV 2019",
+    ],
 )
 def test_a_question_about_another_car_is_not_answered(toolbox, car):
     result = toolbox.run("another_car", json.dumps({"car": car}))
@@ -135,7 +144,16 @@ def test_a_question_about_another_car_is_not_answered(toolbox, car):
     assert result.chunks == ()
 
 
-@pytest.mark.parametrize("car", ["2022 Honda CR-V", "2022 honda cr-v (gas, AWD, EX-L)"])
+@pytest.mark.parametrize(
+    "car",
+    [
+        "2022 Honda CR-V",
+        "2022 honda cr-v (gas, AWD, EX-L)",
+        "2022 CR-V",
+        "Honda CRV",
+        "my cr v",
+    ],
+)
 def test_another_version_of_the_same_car_is_not_another_car(toolbox, car):
     with pytest.raises(ToolError, match="That is the owner's car"):
         toolbox.run("another_car", json.dumps({"car": car}))

@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from pitstop.core.models import Figure, ScoredChunk, Vehicle
-from pitstop.core.tools import ToolError, ToolResult
+from pitstop.core.tools import NoDataError, ToolError, ToolResult
 from pitstop.llm.client import ChatModel, ModelError, Reply, ToolCall
 from pitstop.llm.toolbox import ANOTHER_CAR, Toolbox
 
@@ -49,7 +49,8 @@ NOT_FOUND = re.compile(
     r"|\b(?:could|can)(?:n['’]t|['’]t| ?not) find\b",
     re.IGNORECASE,
 )
-FIGURE_ID = re.compile(r"[a-z0-9-]+/[0-9a-f]{6,}")
+# honda/b2d929eae4db. The digit tells it from words, as in "year/decade".
+FIGURE_ID = re.compile(r"(?<![\w./-])[a-z0-9-]+/(?=[a-f]*\d)[0-9a-f]{6,}\b")
 # "p. 12", "pp. 12-14", "p. 12, 14". Not the "PDF p. 2" of a page without a number.
 CITED_PAGES = re.compile(r"(?<!PDF )\b(?:pp?\.|pages?)\s*(\d+(?:\s*(?:-|–|,|and|&)\s*\d+)*)", re.I)
 # [figure honda/b2d929eae4db], and the other ways models write it: without "figure", in round
@@ -100,6 +101,7 @@ class Step:
     arguments: str  # JSON
     text: str  # what the model got to read
     result: ToolResult | None  # None if the tool couldn't do it
+    no_data: bool = False  # because that data was never loaded, which is an answer too
 
 
 @dataclass(frozen=True)
@@ -204,6 +206,8 @@ def answer_question(
     if other := toolbox.names_another_year(question):
         run([ToolCall("pitstop-car", ANOTHER_CAR, json.dumps({"car": other}))])
 
+    arguments = json.dumps({"question": question}, ensure_ascii=False)
+    search = ToolCall("pitstop-search", "search_manual", arguments)
     reply = Reply("")
     told = False
     gave_up: Reply | None = None
@@ -229,9 +233,11 @@ def answer_question(
             # What it wrote isn't kept: parts of it would end up in the real answer.
             messages.append({"role": "user", "content": LOOK_IT_UP})
         else:
-            arguments = json.dumps({"question": question}, ensure_ascii=False)
-            run([ToolCall("pitstop-search", "search_manual", arguments)])
+            run([search])
 
+    if not _looked(steps):  # every call was a wrong one
+        run([search])
+        reply = Reply("")
     if reply.tool_calls or not reply.text:
         messages.append({"role": "user", "content": ANSWER_NOW})
         reply = model.reply(messages, [])
@@ -252,8 +258,8 @@ def _with_right_pages(model: ChatModel, messages: list[dict[str, Any]], answer: 
 
 
 def _looked(steps: Sequence[Step]) -> bool:
-    """True once there's something to answer from. Taking this car for another isn't a lookup."""
-    return any(step.result or step.tool != ANOTHER_CAR for step in steps)
+    """True once there's something to answer from. A call that went wrong isn't a lookup."""
+    return any(step.result or step.no_data for step in steps)
 
 
 def _gives_up_early(text: str, steps: Sequence[Step]) -> bool:
@@ -273,7 +279,8 @@ def _run(toolbox: Toolbox, call: ToolCall, earlier: Sequence[Step], question: st
         searched = any(step.tool == call.name and step.result for step in earlier)
         result = toolbox.run(call.name, call.arguments, "" if searched else question)
     except ToolError as exc:
-        return Step(call.name, call.arguments, f"Error: {exc}", None)
+        no_data = isinstance(exc, NoDataError)
+        return Step(call.name, call.arguments, f"Error: {exc}", None, no_data)
     return Step(call.name, call.arguments, result.text, result)
 
 

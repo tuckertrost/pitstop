@@ -10,7 +10,7 @@ from pitstop.core.car_data import Snapshot, Tsb
 from pitstop.core.models import Chunk, Document, Vehicle
 from pitstop.core.sqlite_store import SqliteStore
 from pitstop.core.store import Store
-from pitstop.core.tools import TOOLS, ToolError, Tools
+from pitstop.core.tools import TOOLS, NoDataError, ToolError, Tools, _mentions
 from pitstop.sources.vpic import parse_decoded_vin
 
 CRV = "2022-honda-cr-v"
@@ -114,7 +114,7 @@ def test_an_unknown_car_is_refused_and_the_known_ones_are_listed(make_tools, too
     ],
 )
 def test_data_that_was_never_loaded_is_an_error_and_not_good_news(make_tools, tool, what):
-    with pytest.raises(ToolError, match=f"no data on {what}"):
+    with pytest.raises(NoDataError, match=f"no data on {what}"):
         getattr(make_tools(), tool)(RAV4)
 
 
@@ -482,6 +482,21 @@ def test_what_a_source_leaves_out_is_unknown(make_tools):
     issues = tools.get_known_issues(CRV, word).text
     assert "An owner wrote (unknown)" in issues
     assert "] (unknown) " in tools.get_known_issues(CRV).text
+
+
+@pytest.mark.parametrize(
+    ("word", "text"),
+    [
+        ("batteries", "Replace the battery."),
+        ("slipping", "The belt slips."),
+        ("stopped", "It won't stop."),
+        ("filling", "Fill the tank."),
+        ("adding", "Add oil."),
+        ("brakes", "The brake squeals while braking."),
+    ],
+)
+def test_a_word_is_found_in_another_form(word, text):
+    assert _mentions([word], text) == 1
 
 
 def test_a_trouble_code_is_explained(make_tools):

@@ -32,6 +32,9 @@ class Toolbox:
     def __init__(self, tools: Tools, vehicle: Vehicle) -> None:
         self._tools = tools
         self._vehicle = vehicle
+        # "CR-V" as people write it: "crv", "CR V", "CR-Vs".
+        parts = re.findall(r"\w+", vehicle.model)
+        self._model = r"[\W_]*".join(re.escape(part) for part in parts)
         self._car = f"{vehicle.name} ({' and '.join(vehicle.power)} version)"
         self.schemas = [*(_schema(name) for name in OFFERED), _another_car_schema(self._car)]
 
@@ -57,20 +60,22 @@ class Toolbox:
 
         The model often misses these: the rest of the question fits this car so well.
         """
-        model = r"[\W_]*".join(re.escape(part) for part in re.findall(r"\w+", self._vehicle.model))
         make = re.escape(self._vehicle.make)
         named = re.findall(
-            rf"\b((?:19|20)\d\d\s+(?:{make}\s+)?{model})s?\b", question, re.IGNORECASE
+            rf"\b((?:19|20)\d\d\s+(?:{make}\s+)?{self._model})s?\b", question, re.IGNORECASE
         )
         return next((car for car in named if not car.startswith(str(self._vehicle.year))), "")
 
     def _another_car(self, arguments: str) -> ToolResult:
         vehicle = self._vehicle
         asked = arguments.casefold()
-        same = (str(vehicle.year), vehicle.make.casefold(), vehicle.model.casefold())
+        # The model often leaves out the make or the year. Only another year makes it another car.
+        same = re.search(rf"\b{self._model}s?\b", asked, re.IGNORECASE) and all(
+            int(year) == vehicle.year for year in re.findall(r"\b(?:19|20)\d\d\b", asked)
+        )
         for power in vehicle.power:
             asked = asked.replace(power.casefold(), "")
-        if all(part in asked for part in same) and not OTHER_POWER.search(asked):
+        if same and not OTHER_POWER.search(asked):
             raise ToolError(
                 f"That is the owner's car: the {self._car}, with any engine, drive type or trim. "
                 "Use another tool to answer."

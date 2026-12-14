@@ -82,7 +82,7 @@ class OpenAIChat:
     def judge_from_settings(cls, settings: Settings) -> OpenAIChat:
         """The model that judges answers. Raises ConfigError if none is chosen."""
         model, url = settings.require("judge_model"), settings.judge_base_url
-        return cls(_client(url), model, url)
+        return cls(_client(url, settings.judge_api_key), model, url)
 
     def reply(self, messages: Sequence[dict[str, Any]], tools: Sequence[dict[str, Any]]) -> Reply:
         options: dict[str, Any] = {"max_tokens": MAX_TOKENS}
@@ -128,5 +128,8 @@ class OpenAIChat:
         if isinstance(exc, openai.RateLimitError):
             return "The model has had too many questions for now. Wait a minute and try again."
         if isinstance(exc, openai.AuthenticationError):
-            return f"{self._base_url} refused the key. Check LLM_API_KEY."
+            return (
+                f"{self._base_url} refused the key. Check LLM_API_KEY, or JUDGE_API_KEY for the "
+                "judge."
+            )
         return f"{self.model} failed: {exc}"

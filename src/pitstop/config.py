@@ -48,6 +48,7 @@ class Settings:
     # that writes them.
     judge_base_url: str = OLLAMA_URL
     judge_model: str | None = None
+    judge_api_key: str | None = None
     vision_base_url: str = OLLAMA_URL
     vision_model: str | None = None
     demo_max_questions: int = 20
@@ -109,6 +110,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         llm_reasoning=_choice("LLM_REASONING", get("LLM_REASONING"), defaults.llm_reasoning),
         judge_base_url=get("JUDGE_BASE_URL") or defaults.judge_base_url,
         judge_model=get("JUDGE_MODEL"),
+        judge_api_key=get("JUDGE_API_KEY"),
         vision_base_url=get("VISION_BASE_URL") or defaults.vision_base_url,
         vision_model=get("VISION_MODEL"),
         demo_max_questions=_number(

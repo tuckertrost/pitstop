@@ -112,6 +112,12 @@ def test_a_model_must_be_chosen():
     assert (model.model, model.reasoning) == ("qwen3:14b", "low")
 
 
+def test_the_judge_has_its_own_key():
+    settings = Settings(llm_api_key="one", judge_model="m", judge_api_key="two")
+
+    assert OpenAIChat.judge_from_settings(settings)._client.api_key == "two"
+
+
 def test_the_judge_is_set_up_from_its_own_settings():
     with pytest.raises(ConfigError, match="JUDGE_MODEL"):
         OpenAIChat.judge_from_settings(Settings(llm_model="qwen3:14b"))
