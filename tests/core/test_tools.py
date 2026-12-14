@@ -465,6 +465,25 @@ def test_missing_specs_are_not_shown_as_numbers(make_tools):
     assert "- not rated by NHTSA" in nothing.get_specs(CRV).text
 
 
+def test_what_a_source_leaves_out_is_unknown(make_tools):
+    def without(kind: str, **changes) -> Snapshot:
+        return Snapshot(FAKE_TODAY, (replace(getattr(CAR_DATA, kind).items[0], **changes),))
+
+    tools = make_tools(
+        recalls=without("recalls", report_date=None),
+        complaints=without("complaints", date_filed=None),
+        tsbs=without("tsbs", communication_date=None),
+        variants=without("variants", city_mpg=None, highway_mpg=None, combined_mpg=None),
+    )
+    word = CAR_DATA.complaints.items[0].summary.split()[-1]
+
+    assert "(unknown)\n" in tools.get_recalls(CRV).text
+    assert "unknown city, unknown highway, unknown combined MPG." in tools.get_specs(CRV).text
+    issues = tools.get_known_issues(CRV, word).text
+    assert "An owner wrote (unknown)" in issues
+    assert "] (unknown) " in tools.get_known_issues(CRV).text
+
+
 def test_a_trouble_code_is_explained(make_tools):
     result = make_tools().lookup_trouble_code(" p-0420")
 

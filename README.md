@@ -186,6 +186,11 @@ slow to use meanwhile. Each run is saved in `evals/runs/`. To judge its answers 
 instance after a change to the judge's instructions in `evals/judge.md`, add
 `--answers-from evals/runs/<the run's folder>`.
 
+On the 40 gold questions, run once at the end of M5 with `qwen3:14b`, the judge called 17 answers
+right. A right answer says every key fact and claims nothing the model hadn't read. All 6
+questions without an answer were declined. Most wrong answers came from search: the right passage
+wasn't among the 10 the model reads.
+
 The judge is a model too, and makes mistakes. The report shows every answer it marked down with
 its reason, so you can check them.
 

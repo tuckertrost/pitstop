@@ -288,7 +288,9 @@ class Tools:
             f"NHTSA lists {count} {noun} for the {vehicle.name}, as of {recalls.retrieved_on}."
         ]
         for recall in recalls.items:
-            lines = [f"[recall {recall.campaign_id}] {recall.component} ({recall.report_date})"]
+            lines = [
+                f"[recall {recall.campaign_id}] {recall.component} ({_known(recall.report_date)})"
+            ]
             if recall.park_it:
                 lines.append("DO NOT DRIVE: NHTSA says not to drive the car until it's repaired.")
             if recall.park_outside:
@@ -338,7 +340,7 @@ class Tools:
             title = f"Service bulletins and dealer messages: {total}, newest {len(bulletins)}:"
         lines.append(title)
         lines += [
-            f"- [bulletin {_tsb_id(tsb)}] ({tsb.communication_date}) {tsb.summary}"
+            f"- [bulletin {_tsb_id(tsb)}] ({_known(tsb.communication_date)}) {tsb.summary}"
             for tsb in bulletins
         ]
         if words and not bulletins:
@@ -362,9 +364,12 @@ class Tools:
         for variant in variants.items:
             unit = "MPGe" if (variant.fuel_type or "").casefold() == "electricity" else "MPG"
             details = [_engine_and_drive(variant), variant.transmission, variant.fuel_type]
+            city, highway, combined = (
+                _known(mpg) for mpg in (variant.city_mpg, variant.highway_mpg, variant.combined_mpg)
+            )
             lines.append(
-                f"- {variant.epa_model}: {variant.city_mpg} city, {variant.highway_mpg} highway, "
-                f"{variant.combined_mpg} combined {unit}. {', '.join(d for d in details if d)}."
+                f"- {variant.epa_model}: {city} city, {highway} highway, "
+                f"{combined} combined {unit}. {', '.join(d for d in details if d)}."
             )
         if not variants.items:
             lines.append("- none listed")
@@ -451,6 +456,11 @@ def _engine_and_drive(variant: Variant) -> str:
 def _plain(name: str) -> str:
     """A make or model without case, spaces and dashes, so "crv" is "CR-V"."""
     return re.sub(r"[\W_]", "", name).casefold()
+
+
+def _known(value: object) -> object:
+    """A date or number to show. The sources leave some out."""
+    return "unknown" if value is None else value
 
 
 def _loaded[T](snapshot: Snapshot[T] | None, what: str, instead: str = "") -> Snapshot[T]:
@@ -548,7 +558,7 @@ def _complaints_about(words: Sequence[str], complaints: Sequence[Complaint]) -> 
         lines.append(f"Each word by itself: {', '.join(counts)}.")
     for complaint in about[:MAX_EXAMPLES]:
         said = shorten(complaint.summary, EXAMPLE_CHARS, placeholder=" ...")
-        lines.append(f'- An owner wrote ({complaint.date_filed}): "{said}"')
+        lines.append(f'- An owner wrote ({_known(complaint.date_filed)}): "{said}"')
     return lines
 
 

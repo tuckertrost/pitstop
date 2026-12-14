@@ -94,6 +94,17 @@ def test_a_conversation_remembers_and_goes_on_after_a_failure(chat):
     ]
 
 
+def test_waiting_for_an_answer_can_be_stopped(chat):
+    class Stopped:
+        def reply(self, messages, tools):
+            raise KeyboardInterrupt  # Ctrl-C
+
+    code, out = chat(Stopped(), CRV, "When do I check the tires?")
+
+    assert code == 130
+    assert out.endswith("Stopped.\n")
+
+
 def test_the_chat_ends_at_the_end_of_input(chat):
     assert chat(FakeModel(), typed=[])[0] == 0
 

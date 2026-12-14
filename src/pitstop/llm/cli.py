@@ -74,6 +74,9 @@ def main(
                     earlier.append(Turn(question, reply_to(question, earlier).text))
                 except ModelError as exc:
                     out.write(f"\n{exc}\n\n")  # the chat goes on; it may work next time
+    except KeyboardInterrupt:  # an answer takes a while, so some owners won't wait for it
+        out.write("\nStopped.\n")
+        return 130
     except (ConfigError, ModelError, StoreError, ValueError) as exc:
         parser.error(str(exc))
     return 0
